@@ -4,14 +4,19 @@ import {
   analyzeSms,
   CallAnalysis,
   Contact,
+  DEMO_FRAUD_CALL_CALLER,
   DEMO_FRAUD_CALL_TRANSCRIPT,
+  DEMO_SAFE_CALL_CALLER,
+  DEMO_SAFE_CALL_TRANSCRIPT,
   DEMO_SAFE_SMS,
   DEMO_SCAM_SMS,
+  INITIAL_CONTACTS,
   LANGUAGES,
-  MOCK_CONTACTS,
   normalizeTranscript,
   ScamAnalysis,
-  SupportedLanguage
+  SmsItem,
+  SupportedLanguage,
+  TODAYS_SMS_LIST
 } from './engine';
 
 type InteractionState =
@@ -25,6 +30,8 @@ type InteractionState =
   | { type: 'COMPLETED'; recipient: Contact; message: string; headline: string }
   | { type: 'LOW_CONFIDENCE'; heard: string; confidence: number; message: string };
 
+type CallPhase = 'CALLER_SPEAKING' | 'APP_VERDICT_SPEAKING' | 'VERDICT_READY';
+
 interface ChatItem {
   id: string;
   role: 'user' | 'assistant' | 'system';
@@ -33,20 +40,46 @@ interface ChatItem {
 
 export default function App() {
   const [language, setLanguage] = useState<SupportedLanguage>('hi');
+  const [contacts, setContacts] = useState<Contact[]>(INITIAL_CONTACTS);
+  const [showAddContactForm, setShowAddContactForm] = useState(false);
+  const [newContactName, setNewContactName] = useState('');
+  const [newContactPhone, setNewContactPhone] = useState('');
+
   const [state, setState] = useState<InteractionState>({ type: 'IDLE' });
   const [liveTranscript, setLiveTranscript] = useState('');
   const [latestResponse, setLatestResponse] = useState(LANGUAGES.hi.welcomeSpeech);
   const [history, setHistory] = useState<ChatItem[]>([]);
   const [showKeyboard, setShowKeyboard] = useState(false);
   const [textInput, setTextInput] = useState('');
-  const [smsPreview, setSmsPreview] = useState<typeof DEMO_SCAM_SMS | null>(null);
+
+  const [todaysSmsResults] = useState<ScamAnalysis[]>(() =>
+    TODAYS_SMS_LIST.map((item) => analyzeSms(item))
+  );
   const [scamAnalysis, setScamAnalysis] = useState<ScamAnalysis | null>(null);
+
   const [callAnalysis, setCallAnalysis] = useState<CallAnalysis | null>(null);
+  const [callPhase, setCallPhase] = useState<CallPhase>('CALLER_SPEAKING');
+  const [callSpokenVerdict, setCallSpokenVerdict] = useState('');
   const [callScreenOpen, setCallScreenOpen] = useState(false);
-  const [callSeconds, setCallSeconds] = useState(12);
+  const [callSeconds, setCallSeconds] = useState(1);
+
   const recognitionRef = useRef<any>(null);
+  const callTimerTimeoutRef = useRef<number | null>(null);
 
   const strings = LANGUAGES[language];
+
+  const stopSpeechAndVibration = () => {
+    if (callTimerTimeoutRef.current) {
+      window.clearTimeout(callTimerTimeoutRef.current);
+      callTimerTimeoutRef.current = null;
+    }
+    try {
+      window.speechSynthesis?.cancel();
+      navigator.vibrate?.(0);
+    } catch {
+      // Ignore unsupported browser APIs
+    }
+  };
 
   const speak = (text: string, langCode: SupportedLanguage = language) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -54,19 +87,70 @@ export default function App() {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = LANGUAGES[langCode].bcp47;
+      utter.pitch = 1.08;
       utter.rate = 0.92;
       window.speechSynthesis.speak(utter);
     } catch {
-      // Graceful silent fallback when browser TTS is unavailable
+      // Graceful fallback
     }
   };
 
-  const stopSpeechAndVibration = () => {
-    try {
-      window.speechSynthesis?.cancel();
-      navigator.vibrate?.(0);
-    } catch {
-      // Ignore unsupported browser APIs
+  /**
+   * Two-Voice Call Dialogue in Browser:
+   * 1) Fake Caller Voice from the other side speaks first (deep pitch 0.65)
+   * 2) BharatVoice AI Assistant Voice speaks right after (clear pitch 1.1) announcing SAFE or UNSAFE!
+   */
+  const speakCallerThenAppVerdict = (
+    callerText: string,
+    verdictText: string,
+    isSafe: boolean
+  ) => {
+    stopSpeechAndVibration();
+    setCallPhase('CALLER_SPEAKING');
+
+    let verdictStarted = false;
+    const startVerdict = () => {
+      if (verdictStarted) return;
+      verdictStarted = true;
+      setCallPhase('APP_VERDICT_SPEAKING');
+      setLatestResponse(verdictText);
+      if (!isSafe) {
+        navigator.vibrate?.([260, 140, 260, 140, 360]);
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const verdictUtter = new SpeechSynthesisUtterance(verdictText);
+          verdictUtter.lang = strings.bcp47;
+          verdictUtter.pitch = 1.1;
+          verdictUtter.rate = 0.93;
+          verdictUtter.onend = () => setCallPhase('VERDICT_READY');
+          window.speechSynthesis.speak(verdictUtter);
+        } catch {
+          setCallPhase('VERDICT_READY');
+        }
+      } else {
+        setCallPhase('VERDICT_READY');
+      }
+    };
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        const callerUtter = new SpeechSynthesisUtterance(callerText);
+        callerUtter.lang = strings.bcp47;
+        callerUtter.pitch = 0.65;
+        callerUtter.rate = 0.88;
+        callerUtter.onend = () => {
+          callTimerTimeoutRef.current = window.setTimeout(startVerdict, 400);
+        };
+        callerUtter.onerror = () => startVerdict();
+        window.speechSynthesis.speak(callerUtter);
+        callTimerTimeoutRef.current = window.setTimeout(startVerdict, 5200);
+      } catch {
+        startVerdict();
+      }
+    } else {
+      callTimerTimeoutRef.current = window.setTimeout(startVerdict, 2500);
     }
   };
 
@@ -76,10 +160,10 @@ export default function App() {
 
   useEffect(() => {
     if (!callScreenOpen) return;
-    setCallSeconds(12);
+    setCallSeconds(1);
     const id = window.setInterval(() => setCallSeconds((s) => s + 1), 1000);
     return () => window.clearInterval(id);
-  }, [callScreenOpen]);
+  }, [callScreenOpen, callAnalysis?.callerDisplay]);
 
   const handleLanguageChange = (nextLang: SupportedLanguage) => {
     setLanguage(nextLang);
@@ -106,6 +190,38 @@ export default function App() {
     speak(prompt);
   };
 
+  const handleAddRealContact = () => {
+    const cleanName = newContactName.trim() || 'Real Contact';
+    const cleanPhone = newContactPhone.trim() || '+91 98000 00000';
+    const initials = cleanName
+      .split(/\s+/)
+      .map((p) => p[0]?.toUpperCase() || '')
+      .join('')
+      .slice(0, 2) || 'RC';
+    const created: Contact = {
+      id: `real_${Date.now()}`,
+      name: cleanName,
+      relation: 'Real Contact',
+      phoneMasked: cleanPhone,
+      initials,
+      rawPhoneNumber: cleanPhone,
+      isRealDeviceContact: true
+    };
+    setContacts((prev) => [created, ...prev]);
+    setShowAddContactForm(false);
+    setNewContactName('');
+    setNewContactPhone('');
+    selectContact(created);
+  };
+
+  const openRealWhatsAppOrSms = (contact: Contact, messageBody: string) => {
+    const digits = (contact.rawPhoneNumber || contact.phoneMasked).replace(/\D/g, '');
+    const encoded = encodeURIComponent(messageBody);
+    const url = digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    confirmAndSend();
+  };
+
   const confirmAndSend = () => {
     if (state.type !== 'CONFIRMATION') return;
     const { recipient, message } = state;
@@ -123,30 +239,44 @@ export default function App() {
     analyzeCurrentSms(DEMO_SCAM_SMS);
   };
 
-  const analyzeCurrentSms = (overrideSms?: typeof DEMO_SCAM_SMS) => {
-    const target = overrideSms || smsPreview || DEMO_SCAM_SMS;
-    setSmsPreview(target);
-    const result = analyzeSms(target.body);
+  const analyzeCurrentSms = (target: SmsItem) => {
+    const result = analyzeSms(target);
     setScamAnalysis(result);
-    const spoken = result.riskLevel === 'HIGH_RISK' ? strings.scamWarning : strings.safeSms;
+    const spoken = result.isSafe
+      ? `Sender ${target.sender} ka yeh SMS SAFE hai. ${strings.safeSms}`
+      : `Savdhan! Sender ${target.sender} ka yeh SMS UNSAFE scam hai! ${strings.scamWarning}`;
     setLatestResponse(spoken);
-    appendHistory('system', `Demo SMS from ${target.sender}: ${target.body}`);
+    appendHistory('system', `SMS Checked (${target.sender}): ${target.body}`);
     appendHistory('assistant', spoken);
-    if (result.riskLevel === 'HIGH_RISK') {
+    if (!result.isSafe) {
       navigator.vibrate?.([220, 120, 220]);
     }
     speak(spoken);
   };
 
-  const triggerFakeCall = () => {
-    const analysis = analyzeCallTranscript(DEMO_FRAUD_CALL_TRANSCRIPT);
+  const speakTodaysSmsSummary = () => {
+    const safeCount = todaysSmsResults.filter((r) => r.isSafe).length;
+    const unsafeCount = todaysSmsResults.length - safeCount;
+    const summary = `Aaj aapke inbox mein kul ${todaysSmsResults.length} SMS hain. Inmein se ${safeCount} SMS bilkul SAFE hain, aur ${unsafeCount} SMS UNSAFE scam hain. Lal rang wale UNSAFE SMS ke kisi bhi link par click mat karein.`;
+    setLatestResponse(summary);
+    appendHistory('assistant', summary);
+    speak(summary);
+  };
+
+  const startCallScenario = (isFakeScam: boolean) => {
+    const caller = isFakeScam ? DEMO_FRAUD_CALL_CALLER : DEMO_SAFE_CALL_CALLER;
+    const transcript = isFakeScam ? DEMO_FRAUD_CALL_TRANSCRIPT : DEMO_SAFE_CALL_TRANSCRIPT;
+    const verdict = isFakeScam ? strings.callFraudWarning : strings.safeCallVerdict;
+    const analysis = analyzeCallTranscript(transcript, caller);
+
     setCallAnalysis(analysis);
+    setCallSpokenVerdict(verdict);
     setCallScreenOpen(true);
-    setLatestResponse(strings.callFraudWarning);
-    appendHistory('system', `Simulated Call-Analysis started: ${DEMO_FRAUD_CALL_TRANSCRIPT}`);
-    appendHistory('assistant', strings.callFraudWarning);
-    navigator.vibrate?.([260, 140, 260, 140, 360]);
-    speak(strings.callFraudWarning);
+    setLatestResponse(`📞 Other Side Caller Speaking: "${transcript}"`);
+    appendHistory('system', `Call started (${caller}): "${transcript}"`);
+    appendHistory('assistant', verdict);
+
+    speakCallerThenAppVerdict(transcript, verdict, analysis.isSafe);
   };
 
   const endDemoCall = () => {
@@ -154,7 +284,7 @@ export default function App() {
     setCallScreenOpen(false);
     setCallAnalysis(null);
     setState({ type: 'IDLE' });
-    const safeMsg = 'Nakli call band kar di gayi hai. Aap surakshit hain.';
+    const safeMsg = 'Call band kar di gayi hai. Aap surakshit hain.';
     setLatestResponse(safeMsg);
     appendHistory('assistant', safeMsg);
     speak(safeMsg);
@@ -238,19 +368,18 @@ export default function App() {
       (norm.includes('bank') || norm.includes('sms') || norm.includes('scam')) &&
       (norm.includes('asli') || norm.includes('check') || norm.includes('fake') || norm.includes('scam'))
     ) {
-      analyzeCurrentSms();
+      analyzeCurrentSms(DEMO_SCAM_SMS);
       return;
     }
 
     if (norm.includes('fake call') || norm.includes('digital arrest') || norm.includes('cbi')) {
-      triggerFakeCall();
+      startCallScenario(true);
       return;
     }
 
     if (norm.includes('message') || norm.includes('bhejo') || norm.includes('whatsapp')) {
-      const rameshMatches = MOCK_CONTACTS.filter((c) => c.name.toLowerCase().includes('ramesh'));
       const prompt = strings.duplicateRamesh;
-      setState({ type: 'CLARIFY_CONTACT', prompt, candidates: rameshMatches });
+      setState({ type: 'CLARIFY_CONTACT', prompt, candidates: contacts });
       setLatestResponse(prompt);
       appendHistory('assistant', prompt);
       speak(prompt);
@@ -324,17 +453,81 @@ export default function App() {
           <div className="scroll-content">
             <div className="prototype-badge">
               <strong>Simulated Call-Analysis Prototype</strong>
-              <span>Local demo transcript only — does not access real cellular call audio.</span>
+              <span>Voice 1: Other Side Caller → Voice 2: BharatVoice Safe/Unsafe Verdict</span>
+              <div className="demo-grid" style={{ gridTemplateColumns: '1fr 1fr', marginTop: 8 }}>
+                <button className="demo-btn demo-danger" onClick={() => startCallScenario(true)}>
+                  🚨 Fake CBI Call
+                </button>
+                <button className="demo-btn demo-blue" onClick={() => startCallScenario(false)}>
+                  ✅ Safe Clinic Call
+                </button>
+              </div>
             </div>
 
-            <section className="card danger-card" role="alert" aria-live="assertive">
-              <h1 className="danger-title">🚨 {callAnalysis.headline}</h1>
+            {/* STEP 1: OTHER SIDE CALLER VOICE */}
+            <section className={`card ${callPhase === 'CALLER_SPEAKING' ? 'warning-card' : ''}`}>
+              <div className="welcome-row">
+                <div>
+                  <div className="micro-label">
+                    {callPhase === 'CALLER_SPEAKING'
+                      ? '🎙 STEP 1 • CALLER SPEAKING NOW…'
+                      : '📞 STEP 1 • OTHER SIDE CALLER VOICE'}
+                  </div>
+                  <h2 className="card-title">{callAnalysis.callerDisplay}</h2>
+                </div>
+                <span className="call-timer">
+                  {mins}:{secs}
+                </span>
+              </div>
+              <div className="transcript-box">
+                <div className="micro-label">Other Side Caller Voice Says Out Loud:</div>
+                <p className="body-large">"{callAnalysis.transcript}"</p>
+              </div>
+            </section>
+
+            {/* STEP 2: BHARATVOICE AI SAFE / UNSAFE VERDICT */}
+            <section
+              className={`card ${callAnalysis.isSafe ? 'green-success-card' : 'danger-card'}`}
+              role="alert"
+              aria-live="assertive"
+            >
+              <div className="welcome-row">
+                <span className={`status-badge ${callAnalysis.isSafe ? 'badge-safe' : 'badge-unsafe'}`}>
+                  {callAnalysis.badgeText}
+                </span>
+                {callPhase === 'APP_VERDICT_SPEAKING' && (
+                  <strong style={{ color: callAnalysis.isSafe ? '#146c3b' : '#b91c1c' }}>
+                    🔊 App Speaking…
+                  </strong>
+                )}
+              </div>
+
+              <h1 className={callAnalysis.isSafe ? 'success-title' : 'danger-title'}>
+                {callAnalysis.headline}
+              </h1>
+
+              <div className="indicator-box">
+                <strong>🔊 STEP 2 • BharatVoice AI Speaks Out Loud:</strong>
+                <p>"{callSpokenVerdict}"</p>
+              </div>
+
               <button className="btn-danger-large" onClick={endDemoCall}>
                 END DEMO CALL (Call Kaatein)
               </button>
-              <button className="btn-danger-outline" onClick={() => speak(strings.callFraudWarning)}>
-                🔊 Speak Warning Out Loud (Aawaz Sunein)
+
+              <button
+                className="btn-outline"
+                onClick={() =>
+                  speakCallerThenAppVerdict(
+                    callAnalysis.transcript,
+                    callSpokenVerdict,
+                    callAnalysis.isSafe
+                  )
+                }
+              >
+                🔊 Replay Both Voices (Caller → App Verdict)
               </button>
+
               {callAnalysis.explanations.map((item, i) => (
                 <div key={item.title} className="indicator-box">
                   <strong>
@@ -343,18 +536,6 @@ export default function App() {
                   <p>{item.explanation}</p>
                 </div>
               ))}
-            </section>
-
-            <section className="card center-card">
-              <div className="call-pulse-avatar" aria-hidden="true">📞</div>
-              <h2 className="card-title">+91 140-882-0911 (Simulated Caller)</h2>
-              <p className="call-timer">
-                Simulated Call • {mins}:{secs}
-              </p>
-              <div className="transcript-box">
-                <div className="micro-label">What the Fake Caller Says (Demo Transcript)</div>
-                <p className="body-large">"{DEMO_FRAUD_CALL_TRANSCRIPT}"</p>
-              </div>
             </section>
           </div>
 
@@ -367,6 +548,9 @@ export default function App() {
       </main>
     );
   }
+
+  const safeSmsCount = todaysSmsResults.filter((r) => r.isSafe).length;
+  const unsafeSmsCount = todaysSmsResults.length - safeSmsCount;
 
   return (
     <main className="page-shell">
@@ -407,7 +591,7 @@ export default function App() {
               <button className="demo-btn demo-danger" onClick={triggerScamSms}>
                 Simulate Scam SMS
               </button>
-              <button className="demo-btn demo-blue" onClick={triggerFakeCall}>
+              <button className="demo-btn demo-blue" onClick={() => startCallScenario(true)}>
                 Simulate Fake Call
               </button>
               <button className="demo-btn demo-orange" onClick={() => triggerNoiseRecovery()}>
@@ -416,31 +600,24 @@ export default function App() {
             </div>
           </section>
 
-          {/* Top-Positioned Scam Shield Card (Instant & Crystal Clear) */}
-          {smsPreview && scamAnalysis && (
+          {/* Selected Scam Shield Detail Card */}
+          {scamAnalysis && (
             <section
-              className={`card ${
-                scamAnalysis.riskLevel === 'HIGH_RISK' ? 'danger-card' : 'green-success-card'
-              }`}
+              className={`card ${scamAnalysis.isSafe ? 'green-success-card' : 'danger-card'}`}
               role="alert"
             >
               <div className="welcome-row">
                 <div>
-                  <div className="micro-label">SCAM SHIELD • SMS DEMO</div>
-                  <h3
-                    className={
-                      scamAnalysis.riskLevel === 'HIGH_RISK' ? 'danger-title' : 'success-title'
-                    }
-                  >
+                  <span className={`status-badge ${scamAnalysis.isSafe ? 'badge-safe' : 'badge-unsafe'}`}>
+                    {scamAnalysis.badgeText}
+                  </span>
+                  <h3 className={scamAnalysis.isSafe ? 'success-title' : 'danger-title'}>
                     {scamAnalysis.headline}
                   </h3>
                 </div>
                 <button
                   className="close-btn"
-                  onClick={() => {
-                    setSmsPreview(null);
-                    setScamAnalysis(null);
-                  }}
+                  onClick={() => setScamAnalysis(null)}
                   aria-label="Close Scam Shield"
                 >
                   ✕
@@ -448,12 +625,14 @@ export default function App() {
               </div>
 
               <div className="indicator-box">
-                <strong>Step 1 • SMS Received from {smsPreview.sender}</strong>
-                <p>"{smsPreview.body}"</p>
+                <strong>
+                  SMS from {scamAnalysis.sms.sender} • {scamAnalysis.sms.receivedTime}
+                </strong>
+                <p>"{scamAnalysis.sms.body}"</p>
               </div>
 
               <div className="indicator-box">
-                <strong>Step 2 • What BharatVoice Speaks Out Loud:</strong>
+                <strong>🔊 What BharatVoice Speaks Out Loud:</strong>
                 <p>"{latestResponse}"</p>
                 {scamAnalysis.indicators.map((ind, i) => (
                   <p key={ind.title}>
@@ -462,40 +641,60 @@ export default function App() {
                 ))}
               </div>
 
-              <button className="btn-danger-large" onClick={() => speak(latestResponse)}>
-                🔊 Speak Result Out Loud (Aawaz Mein Sunein)
+              <button
+                className={scamAnalysis.isSafe ? 'btn-success-large' : 'btn-danger-large'}
+                onClick={() => speak(latestResponse)}
+              >
+                🔊 Speak Result Out Loud (Aawaz Sunein)
               </button>
-
-              {scamAnalysis.riskLevel === 'HIGH_RISK' ? (
-                <button
-                  className="btn-outline"
-                  onClick={() => analyzeCurrentSms(DEMO_SAFE_SMS)}
-                >
-                  ✅ Test Safe Bank SMS (Compare)
-                </button>
-              ) : (
-                <button
-                  className="btn-outline"
-                  onClick={() => analyzeCurrentSms(DEMO_SCAM_SMS)}
-                >
-                  🚨 Test Fake KYC Scam SMS
-                </button>
-              )}
             </section>
           )}
 
-          {/* Contact Selection Workflow */}
+          {/* Contact Selection Workflow (with Real Contact Addition) */}
           {state.type === 'CLARIFY_CONTACT' && (
             <section className="card accent-card">
-              <div className="micro-label">Simulated WhatsApp • Choose Contact</div>
+              <div className="micro-label">WhatsApp & SMS • Choose Real or Saved Contact</div>
               <h3 className="card-title">{state.prompt}</h3>
+
+              <button
+                className="btn-soft-blue"
+                onClick={() => setShowAddContactForm((v) => !v)}
+              >
+                ➕ Enter Real Contact Name & Mobile Number
+              </button>
+
+              {showAddContactForm && (
+                <div className="indicator-box stack-gap">
+                  <input
+                    type="text"
+                    className="text-fallback-input"
+                    placeholder="Contact Name (e.g. Suresh Ji)"
+                    value={newContactName}
+                    onChange={(e) => setNewContactName(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    className="text-fallback-input"
+                    placeholder="Mobile Number (e.g. +91 9876543210)"
+                    value={newContactPhone}
+                    onChange={(e) => setNewContactPhone(e.target.value)}
+                  />
+                  <button className="btn-success-large" onClick={handleAddRealContact}>
+                    Use This Real Contact
+                  </button>
+                </div>
+              )}
+
               <div className="stack-gap">
                 {state.candidates.map((c, idx) => (
                   <button key={c.id} className="contact-card-btn" onClick={() => selectContact(c)}>
                     <span className="avatar-circle">{c.initials}</span>
                     <span className="contact-meta">
                       <strong>
-                        {idx + 1}. {c.name}
+                        {idx + 1}. {c.name}{' '}
+                        {c.isRealDeviceContact && (
+                          <span className="status-badge badge-safe">REAL</span>
+                        )}
                       </strong>
                       <span>
                         {c.relation} • {c.phoneMasked}
@@ -513,14 +712,16 @@ export default function App() {
           {/* Message Composition Workflow */}
           {state.type === 'COMPOSE_MESSAGE' && (
             <section className="card accent-card">
-              <div className="micro-label">Selected Contact</div>
+              <div className="micro-label">
+                Selected Contact • {state.contact.phoneMasked}
+              </div>
               <h3 className="card-title">{state.contact.name}</h3>
               <p className="body-large">{state.prompt}</p>
               <button
                 className="btn-soft-blue"
                 onClick={() => processCommand('Maine subah ki dawai le li hai.')}
               >
-                Tap / Say: "Maine subah ki dawai le li hai."
+                Tap / Speak: "Maine subah ki dawai le li hai."
               </button>
               <button className="btn-outline" onClick={handleCancel}>
                 Cancel
@@ -531,10 +732,12 @@ export default function App() {
           {/* Yellow Confirmation Card */}
           {state.type === 'CONFIRMATION' && (
             <section className="card yellow-confirm-card">
-              <h3 className="confirm-title">⚠ Confirm Before Sending (Demo)</h3>
+              <h3 className="confirm-title">⚠ Confirm Before Sending</h3>
               <div className="confirm-detail">
                 <div>
-                  <span className="micro-label">Recipient</span>
+                  <span className="micro-label">
+                    Recipient ({state.recipient.phoneMasked})
+                  </span>
                   <div className="confirm-value">{state.recipient.name}</div>
                 </div>
                 <div>
@@ -545,6 +748,12 @@ export default function App() {
               <div className="stack-gap">
                 <button className="btn-success-large" onClick={confirmAndSend}>
                   Haan, Bhejein
+                </button>
+                <button
+                  className="btn-soft-blue"
+                  onClick={() => openRealWhatsAppOrSms(state.recipient, state.message)}
+                >
+                  📲 Open in Real WhatsApp App
                 </button>
                 <button className="btn-danger-outline" onClick={handleCancel}>
                   Nahi, Radd Karein
@@ -558,7 +767,7 @@ export default function App() {
             <section className="card green-success-card">
               <h3 className="success-title">✓ {state.headline}</h3>
               <p className="body-large">
-                <strong>To:</strong> {state.recipient.name}
+                <strong>To:</strong> {state.recipient.name} ({state.recipient.phoneMasked})
                 <br />"{state.message}"
               </p>
               <button className="btn-success-large" onClick={() => setState({ type: 'IDLE' })}>
@@ -590,24 +799,65 @@ export default function App() {
             <p className="assistant-line">{latestResponse}</p>
           </section>
 
-          {/* Welcome Card */}
-          <section className="card welcome-card">
+          {/* TODAY'S SMS INBOX (MARKED SAFE ✅ OR UNSAFE 🚨) */}
+          <section className="card stack-gap" aria-label="Today's SMS Safe vs Unsafe">
             <div className="welcome-row">
-              <h2 className="welcome-heading">{strings.welcomeHeading}</h2>
-              <button
-                className="audio-replay-btn"
-                onClick={() => speak(strings.welcomeSpeech)}
-                aria-label="Speak welcome message"
-              >
-                🔊
+              <div>
+                <h2 className="card-title">Today's SMS (Safe vs Unsafe)</h2>
+                <p className="hint-text">Tap any SMS to hear if it is SAFE or UNSAFE out loud</p>
+              </div>
+              <button className="preset-chip" onClick={speakTodaysSmsSummary}>
+                🔊 Speak All
               </button>
             </div>
-            <p className="welcome-sub">{strings.welcomeSupporting}</p>
+
+            <div className="demo-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="demo-btn demo-danger" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {unsafeSmsCount} UNSAFE 🚨
+              </div>
+              <div
+                className="demo-btn"
+                style={{
+                  background: '#ecfdf3',
+                  color: '#146c3b',
+                  borderColor: '#a7f3d0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                {safeSmsCount} SAFE ✅
+              </div>
+            </div>
+
+            {todaysSmsResults.map((item) => (
+              <button
+                key={item.sms.id}
+                className={`sms-list-row ${item.isSafe ? 'sms-row-safe' : 'sms-row-unsafe'}`}
+                onClick={() => analyzeCurrentSms(item.sms)}
+              >
+                <div className="welcome-row" style={{ width: '100%' }}>
+                  <div>
+                    <strong>{item.sms.sender}</strong>
+                    <div className="hint-text">{item.sms.receivedTime}</div>
+                  </div>
+                  <span className={`status-badge ${item.isSafe ? 'badge-safe' : 'badge-unsafe'}`}>
+                    {item.badgeText}
+                  </span>
+                </div>
+                <p style={{ margin: '8px 0 4px', fontSize: 16 }}>{item.sms.body}</p>
+                <div className="micro-label" style={{ color: item.isSafe ? '#146c3b' : '#b91c1c' }}>
+                  {item.isSafe
+                    ? '✓ No phishing link or OTP request • Tap to hear 🔊'
+                    : `⚠ ${item.indicators.map((i) => i.title).join(' • ')} • Tap to hear 🔊`}
+                </div>
+              </button>
+            ))}
           </section>
 
           {/* Quick Voice Commands Card */}
           <section className="card stack-gap">
-            <div className="section-eyebrow">Tap a Voice Command (Speaks Out Loud 🔊)</div>
+            <div className="section-eyebrow">WhatsApp & Real Contacts Voice Commands</div>
             <button
               className="btn-soft-blue"
               onClick={() => processCommand('WhatsApp kholo aur Ramesh ko message bhejo.')}

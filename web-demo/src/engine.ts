@@ -20,6 +20,7 @@ export interface LanguageMeta {
   scamWarning: string;
   safeSms: string;
   callFraudWarning: string;
+  safeCallVerdict: string;
   helpText: string;
   languageChanged: string;
 }
@@ -45,11 +46,13 @@ export const LANGUAGES: Record<SupportedLanguage, LanguageMeta> = {
       `Aap ${name} ko yeh message bhejna chahte hain: ${msg}. Kya main bhej doon?`,
     messageSent: 'Message bhej diya gaya hai.',
     scamWarning:
-      'Savdhan! Yeh possible bank scam hai. Is link par click mat karein aur apna OTP kisi ke saath share mat karein.',
+      'Savdhan! Yeh SMS UNSAFE hai. Yeh possible bank scam hai. Is link par click mat karein aur apna OTP kisi ke saath share mat karein.',
     safeSms:
-      'Is SMS mein tatkal scam sanket nahi mile. Phir bhi apna OTP ya PIN kisi ke saath share na karein.',
+      'Yeh SMS SAFE hai. Ismein koi nakli link, dhamki, ya OTP ki maang nahi hai.',
     callFraudWarning:
-      'Savdhan! Yeh sambhavit dhokhadhadi call hai. Koi bhi CBI officer digital arrest ya OTP nahi maangta. Kripya call kaat dein.',
+      'Savdhan! Yeh call UNSAFE hai! Yeh nakli CBI officer ki scam call hai. Koi bhi sarkari officer digital arrest ya OTP nahi maangta. Kripya turant End Call button dabayein!',
+    safeCallVerdict:
+      'BharatVoice Janch: Yeh call SAFE hai. Is call mein koi OTP, paise, ya digital arrest ki dhamki nahi di gayi hai. Yeh ek surakshit clinic reminder call hai.',
     helpText:
       "Aap keh sakte hain: 'WhatsApp kholo aur Ramesh ko message bhejo' ya 'Bank message check karo'.",
     languageChanged: 'Theek hai, ab main Hindi mein baat karunga.'
@@ -74,10 +77,12 @@ export const LANGUAGES: Record<SupportedLanguage, LanguageMeta> = {
       `Apni ${name}-ke ei message pathate chan: ${msg}. Ami ki pathabo?`,
     messageSent: 'Message pathano hoye geche.',
     scamWarning:
-      'Shabdhan! Eta shombhabito bank scam. Ei link-e click korben na ebong OTP share korben na.',
-    safeSms: 'Ei SMS-e kono scam sanket pawa jayni, tobuo OTP share korben na.',
+      'Shabdhan! Ei SMS-ti UNSAFE scam. Ei link-e click korben na ebong OTP share korben na.',
+    safeSms: 'Ei SMS-ti SAFE. Kono scam sanket pawa jayni.',
     callFraudWarning:
-      'Shabdhan! Eta shombhabito bhuyo call. Kono CBI officer digital arrest ba OTP chay na.',
+      'Shabdhan! Ei call-ti UNSAFE bhuyo call! Kono CBI officer digital arrest ba OTP chay na. Turont call kete din.',
+    safeCallVerdict:
+      'Ei call-ti SAFE. Kono OTP ba dhamki dewa hoyni.',
     helpText: "Apni bolte paren: 'WhatsApp kholo ar Ramesh ke message pathao' ba 'Bank message check koro'.",
     languageChanged: 'Thik ache, ekhon ami Bangla-y kotha bolbo.'
   },
@@ -101,10 +106,12 @@ export const LANGUAGES: Record<SupportedLanguage, LanguageMeta> = {
       `Neengal ${name}-kku indha message anuppa virumbugireergal: ${msg}. Anuppattuma?`,
     messageSent: 'Message anuppappattadhu.',
     scamWarning:
-      'Echarikkai! Idhu bank mosadi aaga irukkalam. Link-ai thodadheergal, OTP-ai pagiradheergal.',
-    safeSms: 'Indha SMS-il mosadi arikuri illai, aanalum OTP pagiradheergal.',
+      'Echarikkai! Indha SMS UNSAFE mosadi. Link-ai thodadheergal, OTP-ai pagiradheergal.',
+    safeSms: 'Indha SMS SAFE. Mosadi arikuri illai.',
     callFraudWarning:
-      'Echarikkai! Idhu mosadi azhaippu. Endha CBI adhikariyum digital arrest alladhu OTP ketka maattargal.',
+      'Echarikkai! Indha call UNSAFE mosadi azhaippu! Endha CBI adhikariyum digital arrest alladhu OTP ketka maattargal.',
+    safeCallVerdict:
+      'Indha call SAFE. Endha OTP alladhu mirattalum illai.',
     helpText: "Neengal sollalam: 'WhatsApp kholo aur Ramesh ko message bhejo' alladhu 'Bank message check karo'.",
     languageChanged: 'Sari, ippo naan Tamilil pesuven.'
   },
@@ -128,10 +135,12 @@ export const LANGUAGES: Record<SupportedLanguage, LanguageMeta> = {
       `Tumhi ${name} yanna ha message pathvu ichhita: ${msg}. Mi pathvu ka?`,
     messageSent: 'Message pathavla gela aahe.',
     scamWarning:
-      'Savdhan! Ha sambhavit bank scam asu shakto. Link var click karu naka aani OTP share karu naka.',
-    safeSms: 'Ya SMS madhye fasavnukichi chinhe nahit, tari OTP share karu naka.',
+      'Savdhan! Ha SMS UNSAFE scam aahe. Link var click karu naka aani OTP share karu naka.',
+    safeSms: 'Ha SMS SAFE aahe. Yaat fasavnukichi chinhe nahit.',
     callFraudWarning:
-      'Savdhan! Ha sambhavit fasavnukicha call aahe. Kontahi CBI adhikari digital arrest kiwa OTP magat nahi.',
+      'Savdhan! Ha call UNSAFE fasavnukicha call aahe! Kontahi CBI adhikari digital arrest kiwa OTP magat nahi.',
+    safeCallVerdict:
+      'Ha call SAFE aahe. Yaat kontahi OTP kiwa dhamki nahi.',
     helpText: "Tumhi mhanu shakta: 'WhatsApp kholo aur Ramesh ko message bhejo' kiwa 'Bank message check karo'.",
     languageChanged: 'Thik aahe, aata mi Marathit bolen.'
   },
@@ -155,10 +164,12 @@ export const LANGUAGES: Record<SupportedLanguage, LanguageMeta> = {
       `Aap ${name} ko yeh message bhejna chahte hain: ${msg}. Kya main bhej doon?`,
     messageSent: 'Message bhej diya gaya hai.',
     scamWarning:
-      'Savdhan! Yeh possible bank scam hai. Is link par click mat karein aur apna OTP kisi ke saath share mat karein.',
-    safeSms: 'No scam indicators detected in this SMS, but never share your OTP.',
+      'Savdhan! Yeh SMS UNSAFE hai (Possible Bank Scam). Is link par click mat karein aur apna OTP kisi ke saath share mat karein.',
+    safeSms: 'Yeh SMS SAFE hai. No scam indicators detected in this SMS.',
     callFraudWarning:
-      'Alert! Potential fraudulent call detected. No real CBI officer conducts digital arrest or asks for OTP.',
+      'Alert! Yeh call UNSAFE hai! No real CBI officer conducts digital arrest or asks for OTP. Please end this call immediately!',
+    safeCallVerdict:
+      'This call is SAFE. No OTP request, money demand, or digital arrest threat was detected.',
     helpText:
       "Try: 'WhatsApp kholo aur Ramesh ko message bhejo' or 'Bank message check karo'.",
     languageChanged: 'Sure! Now I will speak in Hinglish.'
@@ -171,46 +182,100 @@ export interface Contact {
   relation: string;
   phoneMasked: string;
   initials: string;
+  rawPhoneNumber?: string;
+  isRealDeviceContact?: boolean;
 }
 
-export const MOCK_CONTACTS: Contact[] = [
+export const INITIAL_CONTACTS: Contact[] = [
   {
     id: 'contact_ramesh_sharma',
     name: 'Ramesh Sharma',
     relation: 'Family • Son',
-    phoneMasked: '+91 98••• ••101',
-    initials: 'RS'
+    phoneMasked: '+91 98101 11101',
+    initials: 'RS',
+    rawPhoneNumber: '+919810111101',
+    isRealDeviceContact: false
   },
   {
     id: 'contact_ramesh_kumar',
     name: 'Ramesh Kumar',
     relation: 'Neighbor • Clinic Friend',
-    phoneMasked: '+91 98••• ••204',
-    initials: 'RK'
+    phoneMasked: '+91 98204 22204',
+    initials: 'RK',
+    rawPhoneNumber: '+919820422204',
+    isRealDeviceContact: false
   },
   {
     id: 'contact_priya_verma',
     name: 'Priya Verma',
     relation: 'Family • Daughter',
-    phoneMasked: '+91 97••• ••318',
-    initials: 'PV'
+    phoneMasked: '+91 97318 33318',
+    initials: 'PV',
+    rawPhoneNumber: '+919731833318',
+    isRealDeviceContact: false
+  },
+  {
+    id: 'contact_dr_mehta',
+    name: 'Dr. Anil Mehta',
+    relation: 'Family Doctor',
+    phoneMasked: '+91 99450 44450',
+    initials: 'AM',
+    rawPhoneNumber: '+919945044450',
+    isRealDeviceContact: false
   }
 ];
 
-export const DEMO_SCAM_SMS = {
+export interface SmsItem {
+  id: string;
+  sender: string;
+  receivedTime: string;
+  body: string;
+}
+
+export const DEMO_SCAM_SMS: SmsItem = {
+  id: 'sms_sbi_kyc_scam',
   sender: 'VM-SBIKYC',
-  receivedTime: 'Just now • Demo SMS',
+  receivedTime: 'Today, 10:15 AM',
   body: 'URGENT: Your SBI account will be blocked today. Update PAN KYC at bit.ly/sbi-kyc99 and share OTP.'
 };
 
-export const DEMO_SAFE_SMS = {
+export const DEMO_SAFE_SMS: SmsItem = {
+  id: 'sms_sbi_debit_safe',
   sender: 'AD-SBIINB',
-  receivedTime: 'Yesterday • Demo SMS',
+  receivedTime: 'Today, 09:40 AM',
   body: 'Your SBI A/c XX4821 is debited by INR 450.00 at Apollo Pharmacy on 27-Nov. Avl Bal: INR 18,420.50.'
 };
 
+export const TODAYS_SMS_LIST: SmsItem[] = [
+  DEMO_SCAM_SMS,
+  DEMO_SAFE_SMS,
+  {
+    id: 'sms_lottery_scam',
+    sender: 'JD-PRIZE9',
+    receivedTime: 'Today, 08:55 AM',
+    body: 'URGENT: You won INR 25,00,000 Lottery! Click tinyurl.com/claim-25lakh immediately and share OTP & UPI PIN.'
+  },
+  {
+    id: 'sms_electricity_safe',
+    sender: 'VM-BESCOM',
+    receivedTime: 'Today, 08:10 AM',
+    body: 'Thank you! Electricity Bill of INR 1,120 for Account 882104 has been received. Receipt No. B99412.'
+  },
+  {
+    id: 'sms_clinic_safe',
+    sender: 'AX-APCLIN',
+    receivedTime: 'Today, 07:30 AM',
+    body: 'Reminder: Your routine health checkup with Dr. Anil Mehta is confirmed for tomorrow at 10:30 AM.'
+  }
+];
+
+export const DEMO_FRAUD_CALL_CALLER = '+91 140-882-0911 (Unknown Caller)';
 export const DEMO_FRAUD_CALL_TRANSCRIPT =
   'Main CBI officer bol raha hoon... Aap digital arrest mein hain... Apna OTP batayein.';
+
+export const DEMO_SAFE_CALL_CALLER = '+91 99450 44450 (Apollo Clinic Desk)';
+export const DEMO_SAFE_CALL_TRANSCRIPT =
+  'Namaste ji, main Apollo Clinic se bol raha hoon. Kal subah 10 baje Dr. Anil Mehta ke saath aapka routine checkup hai. Dhanyavaad.';
 
 export function normalizeTranscript(raw: string): string {
   let out = raw
@@ -241,24 +306,28 @@ export interface RiskIndicator {
 }
 
 export interface ScamAnalysis {
+  sms: SmsItem;
   riskLevel: 'HIGH_RISK' | 'CAUTION' | 'SAFE';
+  isSafe: boolean;
+  badgeText: string;
   headline: string;
   indicators: RiskIndicator[];
   safetyNote: string;
 }
 
-export function analyzeSms(body: string): ScamAnalysis {
+export function analyzeSms(sms: SmsItem): ScamAnalysis {
+  const body = sms.body;
   const lower = body.toLowerCase();
   const indicators: RiskIndicator[] = [];
 
   if (
-    ['urgent', 'blocked today', 'will be blocked', 'suspended', 'deactivate'].some((k) =>
+    ['urgent', 'blocked today', 'will be blocked', 'suspended', 'deactivate', 'you won'].some((k) =>
       lower.includes(k)
     )
   ) {
     indicators.push({
-      title: 'Urgent Threat',
-      explanation: 'Claims your bank account will be blocked today to rush you into acting without thinking.'
+      title: 'Urgent Threat / Pressure',
+      explanation: 'Claims your account will be blocked today or creates urgency to rush you.'
     });
   }
 
@@ -273,46 +342,62 @@ export function analyzeSms(body: string): ScamAnalysis {
   const asksOtp =
     ['share otp', 'send otp', 'otp', 'cvv', 'atm pin', 'upi pin'].some((k) =>
       lower.includes(k)
-    ) && !lower.includes('never share otp');
+    ) && !lower.includes('never share otp') && !lower.includes('do not share otp');
   if (asksOtp) {
     indicators.push({
-      title: 'OTP / Credential Request',
+      title: 'OTP / PIN Request',
       explanation: 'Requests sensitive OTP or banking credentials. Real banks never ask you to share OTPs.'
     });
   }
 
   if (indicators.length >= 2) {
     return {
+      sms,
       riskLevel: 'HIGH_RISK',
+      isSafe: false,
+      badgeText: 'UNSAFE 🚨',
       headline: 'Possible Scam Detected',
       indicators,
       safetyNote:
-        'Local risk indicator check (not an official bank verification). Never click unknown links or share OTPs.'
+        'UNSAFE: Multiple phishing indicators detected. Never click unknown links or share OTPs.'
     };
   }
   if (indicators.length === 1) {
     return {
+      sms,
       riskLevel: 'CAUTION',
+      isSafe: false,
+      badgeText: 'UNSAFE 🚨',
       headline: 'Use Caution With This Message',
       indicators,
-      safetyNote: 'One warning cue appeared. Verify directly with your bank branch.'
+      safetyNote: 'CAUTION: One warning cue appeared. Verify directly with your bank branch.'
     };
   }
   return {
+    sms,
     riskLevel: 'SAFE',
-    headline: 'No Scam Indicators Detected',
+    isSafe: true,
+    badgeText: 'SAFE ✅',
+    headline: 'Safe Message (Surakshit)',
     indicators: [],
-    safetyNote: 'No urgent threat, shortened link, or OTP request found in this SMS.'
+    safetyNote: 'SAFE: No urgent threat, shortened link, or OTP request found in this SMS.'
   };
 }
 
 export interface CallAnalysis {
+  callerDisplay: string;
+  transcript: string;
   riskLevel: 'HIGH_RISK' | 'CAUTION' | 'SAFE';
+  isSafe: boolean;
+  badgeText: string;
   headline: string;
   explanations: RiskIndicator[];
 }
 
-export function analyzeCallTranscript(transcript: string): CallAnalysis {
+export function analyzeCallTranscript(
+  transcript: string,
+  callerDisplay = DEMO_FRAUD_CALL_CALLER
+): CallAnalysis {
   const lower = transcript.toLowerCase();
   const explanations: RiskIndicator[] = [];
 
@@ -337,21 +422,33 @@ export function analyzeCallTranscript(transcript: string): CallAnalysis {
 
   if (explanations.length >= 2) {
     return {
+      callerDisplay,
+      transcript,
       riskLevel: 'HIGH_RISK',
+      isSafe: false,
+      badgeText: 'UNSAFE • FRAUD CALL 🚨',
       headline: 'Potential Fraudulent Call',
       explanations
     };
   }
   if (explanations.length === 1) {
     return {
+      callerDisplay,
+      transcript,
       riskLevel: 'CAUTION',
+      isSafe: false,
+      badgeText: 'UNSAFE • CAUTION 🚨',
       headline: 'Stay Alert on This Call',
       explanations
     };
   }
   return {
+    callerDisplay,
+    transcript,
     riskLevel: 'SAFE',
-    headline: 'No Fraud Context Detected',
+    isSafe: true,
+    badgeText: 'SAFE CALL ✅',
+    headline: 'Safe Call (Surakshit Call)',
     explanations: []
   };
 }
