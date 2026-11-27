@@ -50,7 +50,7 @@ data class BharatVoiceUiState(
     val activeCallAnalysis: CallAnalysisResult? = null,
     val isSimulatedCallActive: Boolean = false,
     val micPermissionGranted: Boolean = false,
-    val showTextFallbackInput: Boolean = true,
+    val showTextFallbackInput: Boolean = false,
     val textFallbackDraft: String = "",
     val isLanguageSheetOpen: Boolean = false,
     val sentMessages: List<SimulatedMessage> = emptyList(),
@@ -83,6 +83,9 @@ class BharatVoiceViewModel(
     private var lowConfidenceJob: Job? = null
     private var welcomeSpoken = false
 
+    // Preserves workflow context across Listening -> Processing transitions
+    private var lastContextState: VoiceInteractionState? = null
+
     init {
         viewModelScope.launch {
             preferencesRepository?.selectedLanguage?.firstOrNull()?.let { saved ->
@@ -107,6 +110,20 @@ class BharatVoiceViewModel(
         }
     }
 
+    fun speakOutLoud(text: String) {
+        if (text.isBlank()) return
+        val lang = _uiState.value.selectedLanguage
+        voiceSpeaker.speak(text, lang)
+    }
+
+    fun repeatLatestResponseOutLoud() {
+        val lang = _uiState.value.selectedLanguage
+        val text = _uiState.value.latestAssistantResponse.ifBlank {
+            LocalizedPrompts.forLanguage(lang).welcomeSpeech
+        }
+        voiceSpeaker.speak(text, lang)
+    }
+
     fun speakWelcomeGreeting() {
         val lang = _uiState.value.selectedLanguage
         val strings = LocalizedPrompts.forLanguage(lang)
@@ -114,6 +131,10 @@ class BharatVoiceViewModel(
             state.copy(latestAssistantResponse = strings.welcomeSpeech)
         }
         voiceSpeaker.speak(strings.welcomeSpeech, lang)
+    }
+
+    fun toggleTextFallbackInput() {
+        _uiState.update { it.copy(showTextFallbackInput = !it.showTextFallbackInput) }
     }
 
     fun onMicrophonePermissionResult(granted: Boolean) {
@@ -162,8 +183,8 @@ class BharatVoiceViewModel(
             if (speechProvider.isAvailable()) {
                 speechProvider.startListening(_uiState.value.selectedLanguage)
             } else {
-                val msg =
-                    "Device speech service unavailable. Tap a quick command chip or type in large print below."
+                val lang = _uiState.value.selectedLanguage
+                val msg = "Device microphone service unavailable. Tap any command button or type below."
                 _uiState.update {
                     it.copy(
                         interactionState = VoiceInteractionState.MicrophoneError(
@@ -175,6 +196,7 @@ class BharatVoiceViewModel(
                     )
                 }
                 addConversation(SenderRole.ASSISTANT, msg)
+                voiceSpeaker.speak(msg, lang)
             }
             return
         }
@@ -215,6 +237,7 @@ class BharatVoiceViewModel(
             }
 
             is SpeechEvent.Error -> {
+                val lang = _uiState.value.selectedLanguage
                 _uiState.update {
                     it.copy(
                         interactionState = VoiceInteractionState.MicrophoneError(
@@ -226,6 +249,7 @@ class BharatVoiceViewModel(
                     )
                 }
                 addConversation(SenderRole.ASSISTANT, event.detail)
+                voiceSpeaker.speak(event.detail, lang)
             }
         }
     }
@@ -247,14 +271,6 @@ class BharatVoiceViewModel(
         processTranscript(rawTranscript = command, confidence = null, bypassMisheardCheck = true)
     }
 
-    /**
-     * Core deterministic voice workflow pipeline:
-     * 1. Check confidence if provided (< 0.60 blocks execution and triggers LowConfidence recovery).
-     * 2. Display recognized text and normalize transcript.
-     * 3. Optional misheard verification ("Did you say this?") when confidence is borderline (0.60..0.72).
-     * 4. Recognize intent using current state context.
-     * 5. Route safely through clarification / confirmation / simulated execution.
-     */
     fun processTranscript(
         rawTranscript: String,
         confidence: Float? = null,
@@ -315,7 +331,6 @@ class BharatVoiceViewModel(
         addConversation(SenderRole.USER, cleanedRaw, normalized)
 
         val previousState = _uiState.value.interactionState
-        // Use the state just before Processing for context-aware routing
         val effectiveContextState = lastContextState ?: previousState
         val intentResult = intentRecognizer.recognize(cleanedRaw, effectiveContextState)
 
@@ -330,9 +345,6 @@ class BharatVoiceViewModel(
         )
     }
 
-    // Preserves workflow context across Listening -> Processing transitions
-    private var lastContextState: VoiceInteractionState? = null
-
     fun confirmMisheardTranscript() {
         val state = _uiState.value.interactionState
         if (state is VoiceInteractionState.Clarification.MisheardConfirmation) {
@@ -345,14 +357,18 @@ class BharatVoiceViewModel(
     }
 
     fun retryAfterMisheard() {
+        val lang = _uiState.value.selectedLanguage
+        val prompt = LocalizedPrompts.forLanguage(lang).micListening
         _uiState.update {
             it.copy(
                 interactionState = VoiceInteractionState.Listening(),
-                liveUserTranscript = ""
+                liveUserTranscript = "",
+                latestAssistantResponse = prompt
             )
         }
+        voiceSpeaker.speak(prompt, lang)
         if (speechProvider.isAvailable() && _uiState.value.micPermissionGranted) {
-            speechProvider.startListening(_uiState.value.selectedLanguage)
+            speechProvider.startListening(lang)
         }
     }
 
@@ -470,7 +486,6 @@ class BharatVoiceViewModel(
             }
 
             VoiceIntent.UNKNOWN -> {
-                // If user is mid-message composition, accept the text as message body
                 val composeContext = lastContextState as? VoiceInteractionState.Clarification.MessageComposition
                 if (composeContext != null) {
                     showConfirmationCard(composeContext.selectedContact, rawTranscript.trim())
@@ -494,7 +509,6 @@ class BharatVoiceViewModel(
         val strings = LocalizedPrompts.forLanguage(lang)
 
         val matches = if (contactQuery.isNullOrBlank()) {
-            // Default to Ramesh ambiguity demo contacts so senior tapping "Message bhejo" can pick easily
             contactRepository.findByName("ramesh")
         } else {
             contactRepository.findByName(contactQuery)
@@ -604,10 +618,6 @@ class BharatVoiceViewModel(
         voiceSpeaker.speak(prompt, lang)
     }
 
-    /**
-     * Sensitive simulated action ONLY executes after explicit confirmation button
-     * or unambiguous affirmative voice command.
-     */
     fun confirmAndExecuteSimulatedMessage() {
         val confirmState = (_uiState.value.interactionState as? VoiceInteractionState.Confirmation)
             ?: (lastContextState as? VoiceInteractionState.Confirmation)
@@ -664,38 +674,59 @@ class BharatVoiceViewModel(
         }
         addConversation(SenderRole.ASSISTANT, msg)
         voiceSpeaker.speak(msg, lang)
-        // Return cleanly to IDLE after recording cancellation
         _uiState.update { it.copy(interactionState = VoiceInteractionState.Idle) }
     }
 
-    // --- FEATURE B: SCAM SHIELD ---
+    // --- FEATURE B: SCAM SHIELD (Instant analysis & spoken out loud for prototype clarity) ---
 
     fun simulateScamSms() {
         lowConfidenceJob?.cancel()
         val demoSms = ScamSmsAnalyzer.DEMO_SCAM_SMS
+        val result = scamSmsAnalyzer.analyze(demoSms)
+        val lang = _uiState.value.selectedLanguage
+        val spoken = LocalizedPrompts.forLanguage(lang).scamWarningSpeech
+
+        audioController.vibrateFraudAlert()
+
         _uiState.update {
             it.copy(
                 activeSmsPreview = demoSms,
-                scamAnalysisResult = null,
-                latestAssistantResponse = "Demo bank SMS loaded. Ask 'Yeh bank message asli hai kya?' or tap 'Bank message check karo'."
+                scamAnalysisResult = result,
+                interactionState = VoiceInteractionState.Idle,
+                latestAssistantResponse = spoken
             )
         }
         addConversation(
             SenderRole.SYSTEM,
-            "Demo SMS received from ${demoSms.sender}: ${demoSms.body}"
+            "Demo Scam SMS received from ${demoSms.sender}: ${demoSms.body}"
         )
+        addConversation(SenderRole.ASSISTANT, spoken)
+        voiceSpeaker.speak(spoken, lang)
     }
 
     fun simulateSafeBankSms() {
         lowConfidenceJob?.cancel()
         val safeSms = ScamSmsAnalyzer.DEMO_SAFE_BANK_SMS
+        val result = scamSmsAnalyzer.analyze(safeSms)
+        val lang = _uiState.value.selectedLanguage
+        val spoken = LocalizedPrompts.forLanguage(lang).safeSmsSpeech
+
+        audioController.vibrateGentleConfirm()
+
         _uiState.update {
             it.copy(
                 activeSmsPreview = safeSms,
-                scamAnalysisResult = null,
-                latestAssistantResponse = "Normal bank alert loaded. Tap 'Bank message check karo' to test safe classification."
+                scamAnalysisResult = result,
+                interactionState = VoiceInteractionState.Idle,
+                latestAssistantResponse = spoken
             )
         }
+        addConversation(
+            SenderRole.SYSTEM,
+            "Normal Bank SMS received from ${safeSms.sender}: ${safeSms.body}"
+        )
+        addConversation(SenderRole.ASSISTANT, spoken)
+        voiceSpeaker.speak(spoken, lang)
     }
 
     fun analyzeActiveSms() {
@@ -756,14 +787,24 @@ class BharatVoiceViewModel(
         voiceSpeaker.stop()
         audioController.stopVibration()
         lastContextState = null
+        val lang = _uiState.value.selectedLanguage
+        val endMessage = when (lang) {
+            SupportedLanguage.HINDI -> "Nakli call band kar di gayi hai. Aap surakshit hain."
+            SupportedLanguage.BENGALI -> "Bhuyo call kete dewa hoyeche. Apni ekhon nirapod."
+            SupportedLanguage.TAMIL -> "Mosadi call thundikkappattadhu. Neengal paadhugaappaga irukkireergal."
+            SupportedLanguage.MARATHI -> "Fasavnukicha call band kela aahe. Tumhi surakshit aahat."
+            SupportedLanguage.HINGLISH -> "Demo call ended safely. You are protected."
+        }
         _uiState.update {
             it.copy(
                 isSimulatedCallActive = false,
                 activeCallAnalysis = null,
                 interactionState = VoiceInteractionState.Idle,
-                latestAssistantResponse = "Demo call ended safely. You are back on the Home screen."
+                latestAssistantResponse = endMessage
             )
         }
+        addConversation(SenderRole.ASSISTANT, endMessage)
+        voiceSpeaker.speak(endMessage, lang)
     }
 
     // --- FEATURE D: NOISE AND ERROR RECOVERY ---
@@ -779,7 +820,6 @@ class BharatVoiceViewModel(
         lowConfidenceJob?.cancel()
         val lang = _uiState.value.selectedLanguage
         val warningMsg = LocalizedPrompts.forLanguage(lang).lowConfidenceMessage
-        // Do NOT execute any pending sensitive action
         _uiState.update {
             it.copy(
                 liveUserTranscript = heardTranscript,

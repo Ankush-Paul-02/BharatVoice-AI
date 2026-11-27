@@ -71,6 +71,7 @@ fun BharatVoiceNavHost(
                 onSelectLanguage = viewModel::selectLanguage,
                 onToggleDemoSpeechMode = viewModel::toggleDemoSpeechMode,
                 onReplayWelcome = viewModel::speakWelcomeGreeting,
+                onRepeatLatestOutLoud = viewModel::repeatLatestResponseOutLoud,
                 onSimulateScamSms = viewModel::simulateScamSms,
                 onSimulateSafeSms = viewModel::simulateSafeBankSms,
                 onAnalyzeSms = viewModel::analyzeActiveSms,
@@ -85,6 +86,7 @@ fun BharatVoiceNavHost(
                 onConfirmMisheard = viewModel::confirmMisheardTranscript,
                 onRetryMisheard = viewModel::retryAfterMisheard,
                 onEditMisheard = viewModel::editMisheardTranscript,
+                onToggleTextFallback = viewModel::toggleTextFallbackInput,
                 onTextFallbackChanged = viewModel::onTextFallbackChanged,
                 onSubmitTextFallback = viewModel::submitTextFallback
             )
@@ -93,6 +95,8 @@ fun BharatVoiceNavHost(
         composable(route = BharatVoiceRoutes.ROUTE_CALL_PROTECTION) {
             CallProtectionScreen(
                 callAnalysis = uiState.activeCallAnalysis,
+                spokenWarningText = uiState.latestAssistantResponse,
+                onSpeakWarningOutLoud = viewModel::repeatLatestResponseOutLoud,
                 onEndDemoCall = {
                     viewModel.endDemoCall()
                     navController.popBackStack(BharatVoiceRoutes.ROUTE_HOME, inclusive = false)

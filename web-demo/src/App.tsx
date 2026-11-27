@@ -20,7 +20,6 @@ type InteractionState =
   | { type: 'PROCESSING'; transcript: string }
   | { type: 'CLARIFY_CONTACT'; prompt: string; candidates: Contact[] }
   | { type: 'COMPOSE_MESSAGE'; contact: Contact; prompt: string }
-  | { type: 'MISHEARD'; recognized: string }
   | { type: 'CONFIRMATION'; recipient: Contact; message: string; prompt: string }
   | { type: 'EXECUTING'; recipient: Contact; message: string }
   | { type: 'COMPLETED'; recipient: Contact; message: string; headline: string }
@@ -38,6 +37,7 @@ export default function App() {
   const [liveTranscript, setLiveTranscript] = useState('');
   const [latestResponse, setLatestResponse] = useState(LANGUAGES.hi.welcomeSpeech);
   const [history, setHistory] = useState<ChatItem[]>([]);
+  const [showKeyboard, setShowKeyboard] = useState(false);
   const [textInput, setTextInput] = useState('');
   const [smsPreview, setSmsPreview] = useState<typeof DEMO_SCAM_SMS | null>(null);
   const [scamAnalysis, setScamAnalysis] = useState<ScamAnalysis | null>(null);
@@ -120,11 +120,7 @@ export default function App() {
   };
 
   const triggerScamSms = () => {
-    setSmsPreview(DEMO_SCAM_SMS);
-    setScamAnalysis(null);
-    const hint = "Demo bank SMS loaded. Ask 'Yeh bank message asli hai kya?' or tap Check Message.";
-    setLatestResponse(hint);
-    appendHistory('system', `Demo SMS from ${DEMO_SCAM_SMS.sender}: ${DEMO_SCAM_SMS.body}`);
+    analyzeCurrentSms(DEMO_SCAM_SMS);
   };
 
   const analyzeCurrentSms = (overrideSms?: typeof DEMO_SCAM_SMS) => {
@@ -134,6 +130,7 @@ export default function App() {
     setScamAnalysis(result);
     const spoken = result.riskLevel === 'HIGH_RISK' ? strings.scamWarning : strings.safeSms;
     setLatestResponse(spoken);
+    appendHistory('system', `Demo SMS from ${target.sender}: ${target.body}`);
     appendHistory('assistant', spoken);
     if (result.riskLevel === 'HIGH_RISK') {
       navigator.vibrate?.([220, 120, 220]);
@@ -157,7 +154,10 @@ export default function App() {
     setCallScreenOpen(false);
     setCallAnalysis(null);
     setState({ type: 'IDLE' });
-    setLatestResponse('Demo call ended safely. You are back on the Home screen.');
+    const safeMsg = 'Nakli call band kar di gayi hai. Aap surakshit hain.';
+    setLatestResponse(safeMsg);
+    appendHistory('assistant', safeMsg);
+    speak(safeMsg);
   };
 
   const triggerNoiseRecovery = (heard = 'hmm... bhat... [background noise]', confidence = 0.42) => {
@@ -182,13 +182,11 @@ export default function App() {
     appendHistory('user', trimmed);
     const norm = normalizeTranscript(trimmed);
 
-    // 1. Cancellation always wins
     if (['cancel', 'ruko', 'band karo', 'mat karo', 'radd'].some((k) => norm.includes(k))) {
       handleCancel();
       return;
     }
 
-    // 2. Language switching by voice
     if (norm.includes('baat karo') || norm.includes('speak') || norm.includes('language')) {
       if (norm.includes('hinglish')) return handleLanguageChange('hinglish');
       if (norm.includes('hindi')) return handleLanguageChange('hi');
@@ -197,7 +195,6 @@ export default function App() {
       if (norm.includes('marathi')) return handleLanguageChange('mr');
     }
 
-    // 3. Context-specific states
     if (state.type === 'CONFIRMATION') {
       if (['haan', 'yes', 'bhej', 'confirm'].some((k) => norm.includes(k))) {
         confirmAndSend();
@@ -237,7 +234,6 @@ export default function App() {
       return;
     }
 
-    // 4. Scam SMS check
     if (
       (norm.includes('bank') || norm.includes('sms') || norm.includes('scam')) &&
       (norm.includes('asli') || norm.includes('check') || norm.includes('fake') || norm.includes('scam'))
@@ -246,13 +242,11 @@ export default function App() {
       return;
     }
 
-    // 5. Fake call check
     if (norm.includes('fake call') || norm.includes('digital arrest') || norm.includes('cbi')) {
       triggerFakeCall();
       return;
     }
 
-    // 6. WhatsApp / Send Message workflow
     if (norm.includes('message') || norm.includes('bhejo') || norm.includes('whatsapp')) {
       const rameshMatches = MOCK_CONTACTS.filter((c) => c.name.toLowerCase().includes('ramesh'));
       const prompt = strings.duplicateRamesh;
@@ -263,7 +257,6 @@ export default function App() {
       return;
     }
 
-    // 7. Help
     if (norm.includes('madad') || norm.includes('help')) {
       setLatestResponse(strings.helpText);
       appendHistory('assistant', strings.helpText);
@@ -288,7 +281,9 @@ export default function App() {
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
       setState({ type: 'LISTENING' });
-      setLatestResponse('Listening in browser demo mode. Tap a preset command or type below.');
+      const msg = 'Listening in browser demo mode. Tap any voice command card or type below.';
+      setLatestResponse(msg);
+      speak(msg);
       return;
     }
     try {
@@ -308,7 +303,7 @@ export default function App() {
       };
       rec.onerror = () => {
         setState({ type: 'IDLE' });
-        setLatestResponse('Browser microphone unavailable. Use large-font text input or preset buttons below.');
+        setShowKeyboard(true);
       };
       rec.onend = () => {
         setState((prev) => (prev.type === 'LISTENING' ? { type: 'IDLE' } : prev));
@@ -332,20 +327,14 @@ export default function App() {
               <span>Local demo transcript only — does not access real cellular call audio.</span>
             </div>
 
-            <section className="card center-card">
-              <div className="call-pulse-avatar" aria-hidden="true">📞</div>
-              <h2 className="card-title">+91 140-882-0911 (Simulated Caller)</h2>
-              <p className="call-timer">
-                Simulated Call • {mins}:{secs}
-              </p>
-              <div className="transcript-box">
-                <div className="micro-label">Simulated Caller Transcript</div>
-                <p className="body-large">"{DEMO_FRAUD_CALL_TRANSCRIPT}"</p>
-              </div>
-            </section>
-
             <section className="card danger-card" role="alert" aria-live="assertive">
-              <h1 className="danger-title">⚠ {callAnalysis.headline}</h1>
+              <h1 className="danger-title">🚨 {callAnalysis.headline}</h1>
+              <button className="btn-danger-large" onClick={endDemoCall}>
+                END DEMO CALL (Call Kaatein)
+              </button>
+              <button className="btn-danger-outline" onClick={() => speak(strings.callFraudWarning)}>
+                🔊 Speak Warning Out Loud (Aawaz Sunein)
+              </button>
               {callAnalysis.explanations.map((item, i) => (
                 <div key={item.title} className="indicator-box">
                   <strong>
@@ -354,15 +343,24 @@ export default function App() {
                   <p>{item.explanation}</p>
                 </div>
               ))}
-              <p className="advisory-text">
-                Never share OTP, Aadhaar, or bank details on a phone call. End this demo call now.
+            </section>
+
+            <section className="card center-card">
+              <div className="call-pulse-avatar" aria-hidden="true">📞</div>
+              <h2 className="card-title">+91 140-882-0911 (Simulated Caller)</h2>
+              <p className="call-timer">
+                Simulated Call • {mins}:{secs}
               </p>
+              <div className="transcript-box">
+                <div className="micro-label">What the Fake Caller Says (Demo Transcript)</div>
+                <p className="body-large">"{DEMO_FRAUD_CALL_TRANSCRIPT}"</p>
+              </div>
             </section>
           </div>
 
           <div className="bottom-dock">
             <button className="btn-danger-large" onClick={endDemoCall}>
-              End Demo Call
+              End Demo Call • Call Kaatein
             </button>
           </div>
         </div>
@@ -404,7 +402,7 @@ export default function App() {
 
           {/* 3 Demo Controls */}
           <section aria-label="Demo controls">
-            <div className="section-eyebrow">Safety & Demo Controls</div>
+            <div className="section-eyebrow">1-Tap Prototype Demos (Speaks Out Loud 🔊)</div>
             <div className="demo-grid">
               <button className="demo-btn demo-danger" onClick={triggerScamSms}>
                 Simulate Scam SMS
@@ -418,39 +416,73 @@ export default function App() {
             </div>
           </section>
 
-          {/* Welcome Card */}
-          <section className="card welcome-card">
-            <div className="welcome-row">
-              <h2 className="welcome-heading">{strings.welcomeHeading}</h2>
-              <button
-                className="audio-replay-btn"
-                onClick={() => speak(strings.welcomeSpeech)}
-                aria-label="Speak welcome message"
-                title="Listen again"
-              >
-                🔊
-              </button>
-            </div>
-            <p className="welcome-sub">{strings.welcomeSupporting}</p>
-          </section>
+          {/* Top-Positioned Scam Shield Card (Instant & Crystal Clear) */}
+          {smsPreview && scamAnalysis && (
+            <section
+              className={`card ${
+                scamAnalysis.riskLevel === 'HIGH_RISK' ? 'danger-card' : 'green-success-card'
+              }`}
+              role="alert"
+            >
+              <div className="welcome-row">
+                <div>
+                  <div className="micro-label">SCAM SHIELD • SMS DEMO</div>
+                  <h3
+                    className={
+                      scamAnalysis.riskLevel === 'HIGH_RISK' ? 'danger-title' : 'success-title'
+                    }
+                  >
+                    {scamAnalysis.headline}
+                  </h3>
+                </div>
+                <button
+                  className="close-btn"
+                  onClick={() => {
+                    setSmsPreview(null);
+                    setScamAnalysis(null);
+                  }}
+                  aria-label="Close Scam Shield"
+                >
+                  ✕
+                </button>
+              </div>
 
-          {/* State & Live Transcript Banner */}
-          <section
-            className={`card state-card ${
-              state.type === 'LOW_CONFIDENCE'
-                ? 'warning-card'
-                : state.type === 'LISTENING'
-                ? 'listening-card'
-                : ''
-            }`}
-            aria-live="polite"
-          >
-            <div className="state-pill">
-              State: <strong>{state.type.replace('_', ' ')}</strong>
-            </div>
-            {liveTranscript && <p className="transcript-line">You said: "{liveTranscript}"</p>}
-            <p className="assistant-line">{latestResponse}</p>
-          </section>
+              <div className="indicator-box">
+                <strong>Step 1 • SMS Received from {smsPreview.sender}</strong>
+                <p>"{smsPreview.body}"</p>
+              </div>
+
+              <div className="indicator-box">
+                <strong>Step 2 • What BharatVoice Speaks Out Loud:</strong>
+                <p>"{latestResponse}"</p>
+                {scamAnalysis.indicators.map((ind, i) => (
+                  <p key={ind.title}>
+                    • <strong>{i + 1}. {ind.title}:</strong> {ind.explanation}
+                  </p>
+                ))}
+              </div>
+
+              <button className="btn-danger-large" onClick={() => speak(latestResponse)}>
+                🔊 Speak Result Out Loud (Aawaz Mein Sunein)
+              </button>
+
+              {scamAnalysis.riskLevel === 'HIGH_RISK' ? (
+                <button
+                  className="btn-outline"
+                  onClick={() => analyzeCurrentSms(DEMO_SAFE_SMS)}
+                >
+                  ✅ Test Safe Bank SMS (Compare)
+                </button>
+              ) : (
+                <button
+                  className="btn-outline"
+                  onClick={() => analyzeCurrentSms(DEMO_SCAM_SMS)}
+                >
+                  🚨 Test Fake KYC Scam SMS
+                </button>
+              )}
+            </section>
+          )}
 
           {/* Contact Selection Workflow */}
           {state.type === 'CLARIFY_CONTACT' && (
@@ -472,7 +504,6 @@ export default function App() {
                   </button>
                 ))}
               </div>
-              <p className="hint-text">Say "Pehle wale ko" or tap a contact card above.</p>
               <button className="btn-outline" onClick={handleCancel}>
                 Cancel / Radd Karein
               </button>
@@ -511,7 +542,6 @@ export default function App() {
                   <div className="confirm-value">{state.message}</div>
                 </div>
               </div>
-              <p className="hint-text">Local simulation only — no real WhatsApp message is sent.</p>
               <div className="stack-gap">
                 <button className="btn-success-large" onClick={confirmAndSend}>
                   Haan, Bhejein
@@ -531,118 +561,101 @@ export default function App() {
                 <strong>To:</strong> {state.recipient.name}
                 <br />"{state.message}"
               </p>
-              <p className="hint-text">Local simulation completed safely.</p>
               <button className="btn-success-large" onClick={() => setState({ type: 'IDLE' })}>
                 Done / Theek Hai
               </button>
             </section>
           )}
 
-          {/* Scam Shield Preview + Result */}
-          {smsPreview && (
-            <section className="stack-gap">
-              <div className="card">
-                <div className="welcome-row">
-                  <div>
-                    <div className="card-title">{smsPreview.sender}</div>
-                    <div className="micro-label">{smsPreview.receivedTime}</div>
-                  </div>
-                  <button
-                    className="close-btn"
-                    onClick={() => {
-                      setSmsPreview(null);
-                      setScamAnalysis(null);
-                    }}
-                    aria-label="Close SMS preview"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <div className="transcript-box">
-                  <p className="body-large">{smsPreview.body}</p>
-                </div>
-                <div className="stack-gap">
-                  <button className="btn-primary-large" onClick={() => analyzeCurrentSms()}>
-                    Yeh bank message asli hai kya?
-                  </button>
-                  <button
-                    className="btn-outline"
-                    onClick={() => {
-                      setSmsPreview(DEMO_SAFE_SMS);
-                      setScamAnalysis(null);
-                    }}
-                  >
-                    Compare with Normal Bank SMS
-                  </button>
-                </div>
-              </div>
-
-              {scamAnalysis && (
-                <div
-                  className={`card ${
-                    scamAnalysis.riskLevel === 'HIGH_RISK' ? 'danger-card' : 'green-success-card'
-                  }`}
-                  role="alert"
-                >
-                  <h3
-                    className={
-                      scamAnalysis.riskLevel === 'HIGH_RISK' ? 'danger-title' : 'success-title'
-                    }
-                  >
-                    {scamAnalysis.headline}
-                  </h3>
-                  {scamAnalysis.indicators.map((ind, i) => (
-                    <div key={ind.title} className="indicator-box">
-                      <strong>
-                        {i + 1}. {ind.title}
-                      </strong>
-                      <p>{ind.explanation}</p>
-                    </div>
-                  ))}
-                  <p className="hint-text">{scamAnalysis.safetyNote}</p>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* Guided WhatsApp Shortcut */}
-          <button
-            className="card shortcut-card"
-            onClick={() => processCommand('WhatsApp kholo aur Ramesh ko message bhejo.')}
+          {/* State & Live Spoken Output Banner */}
+          <section
+            className={`card state-card ${
+              state.type === 'LOW_CONFIDENCE'
+                ? 'warning-card'
+                : state.type === 'LISTENING'
+                ? 'listening-card'
+                : ''
+            }`}
+            aria-live="polite"
           >
-            <span className="micro-label">Try Guided WhatsApp Demo</span>
-            <span className="body-large">"WhatsApp kholo aur Ramesh ko message bhejo."</span>
-          </button>
+            <div className="welcome-row">
+              <div className="state-pill">
+                🔊 Assistant ({state.type.replace('_', ' ')})
+              </div>
+              <button className="preset-chip" onClick={() => speak(latestResponse)}>
+                🔊 Sunein
+              </button>
+            </div>
+            {liveTranscript && <p className="transcript-line">You said: "{liveTranscript}"</p>}
+            <p className="assistant-line">{latestResponse}</p>
+          </section>
 
-          {/* Conversation History */}
-          {history.length > 0 && (
-            <section className="stack-gap">
-              <div className="section-eyebrow">Conversation</div>
-              {history.slice(-6).map((item) => (
-                <div key={item.id} className={`bubble bubble-${item.role}`}>
-                  <div className="bubble-role">
-                    {item.role === 'user' ? 'You' : item.role === 'assistant' ? 'BharatVoice AI' : 'Demo'}
-                  </div>
-                  <div>{item.text}</div>
-                </div>
-              ))}
-            </section>
-          )}
+          {/* Welcome Card */}
+          <section className="card welcome-card">
+            <div className="welcome-row">
+              <h2 className="welcome-heading">{strings.welcomeHeading}</h2>
+              <button
+                className="audio-replay-btn"
+                onClick={() => speak(strings.welcomeSpeech)}
+                aria-label="Speak welcome message"
+              >
+                🔊
+              </button>
+            </div>
+            <p className="welcome-sub">{strings.welcomeSupporting}</p>
+          </section>
+
+          {/* Quick Voice Commands Card */}
+          <section className="card stack-gap">
+            <div className="section-eyebrow">Tap a Voice Command (Speaks Out Loud 🔊)</div>
+            <button
+              className="btn-soft-blue"
+              onClick={() => processCommand('WhatsApp kholo aur Ramesh ko message bhejo.')}
+            >
+              💬 "WhatsApp kholo aur Ramesh ko message bhejo."
+            </button>
+            <div className="chip-row">
+              {['WhatsApp kholo', 'Message bhejo', 'Bank message check karo', 'Madad chahiye'].map(
+                (chip) => (
+                  <button key={chip} className="preset-chip" onClick={() => processCommand(chip)}>
+                    {chip}
+                  </button>
+                )
+              )}
+            </div>
+          </section>
         </div>
 
-        {/* Bottom Dock */}
+        {/* Clean Sleek Bottom Voice Bar */}
         <footer className="bottom-dock">
-          <div className="chip-row">
-            {['WhatsApp kholo', 'Message bhejo', 'Bank message check karo', 'Madad chahiye'].map(
-              (chip) => (
-                <button key={chip} className="preset-chip" onClick={() => processCommand(chip)}>
-                  {chip}
-                </button>
-              )
-            )}
-          </div>
+          {showKeyboard && (
+            <form
+              className="text-fallback-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                processCommand(textInput);
+                setTextInput('');
+              }}
+            >
+              <input
+                type="text"
+                className="text-fallback-input"
+                value={textInput}
+                onChange={(e) => setTextInput(e.target.value)}
+                placeholder="Yahan bade aksharon mein likhein…"
+                aria-label="Type a voice command"
+              />
+              <button type="submit" className="text-fallback-submit">
+                Send
+              </button>
+            </form>
+          )}
 
-          <div className="mic-area">
+          <div className="bottom-bar-row">
+            <button className="dock-side-btn" onClick={() => speak(latestResponse)}>
+              🔊 Aawaz
+            </button>
+
             <button
               className={`mic-button ${state.type === 'LISTENING' ? 'mic-listening' : ''}`}
               onClick={handleMicPress}
@@ -650,31 +663,14 @@ export default function App() {
             >
               {state.type === 'LISTENING' ? '■' : '🎙'}
             </button>
-            <span className="mic-caption">
-              {state.type === 'LISTENING' ? strings.listeningLabel : strings.micLabel}
-            </span>
-          </div>
 
-          <form
-            className="text-fallback-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              processCommand(textInput);
-              setTextInput('');
-            }}
-          >
-            <input
-              type="text"
-              className="text-fallback-input"
-              value={textInput}
-              onChange={(e) => setTextInput(e.target.value)}
-              placeholder="Type command in large font…"
-              aria-label="Type a voice command"
-            />
-            <button type="submit" className="text-fallback-submit">
-              Send
+            <button className="dock-side-btn" onClick={() => setShowKeyboard((v) => !v)}>
+              ⌨️ Likhein
             </button>
-          </form>
+          </div>
+          <div className="mic-caption">
+            {state.type === 'LISTENING' ? strings.listeningLabel : strings.micLabel}
+          </div>
         </footer>
       </div>
     </main>
