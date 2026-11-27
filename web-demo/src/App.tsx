@@ -64,13 +64,13 @@ export default function App() {
   const [callSeconds, setCallSeconds] = useState(1);
 
   const recognitionRef = useRef<any>(null);
-  const callTimerTimeoutRef = useRef<number | null>(null);
+  const callTimerTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const strings = LANGUAGES[language];
 
   const stopSpeechAndVibration = () => {
-    if (callTimerTimeoutRef.current) {
-      window.clearTimeout(callTimerTimeoutRef.current);
+    if (callTimerTimeoutRef.current !== null) {
+      clearTimeout(callTimerTimeoutRef.current);
       callTimerTimeoutRef.current = null;
     }
     try {
@@ -82,7 +82,7 @@ export default function App() {
   };
 
   const speak = (text: string, langCode: SupportedLanguage = language) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined') return;
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
@@ -117,7 +117,7 @@ export default function App() {
       if (!isSafe) {
         navigator.vibrate?.([260, 140, 260, 140, 360]);
       }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      if (typeof window !== 'undefined' && typeof window.speechSynthesis !== 'undefined') {
         try {
           window.speechSynthesis.cancel();
           const verdictUtter = new SpeechSynthesisUtterance(verdictText);
@@ -134,23 +134,23 @@ export default function App() {
       }
     };
 
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (typeof window !== 'undefined' && typeof window.speechSynthesis !== 'undefined') {
       try {
         const callerUtter = new SpeechSynthesisUtterance(callerText);
         callerUtter.lang = strings.bcp47;
         callerUtter.pitch = 0.65;
         callerUtter.rate = 0.88;
         callerUtter.onend = () => {
-          callTimerTimeoutRef.current = window.setTimeout(startVerdict, 400);
+          callTimerTimeoutRef.current = setTimeout(startVerdict, 400);
         };
         callerUtter.onerror = () => startVerdict();
         window.speechSynthesis.speak(callerUtter);
-        callTimerTimeoutRef.current = window.setTimeout(startVerdict, 5200);
+        callTimerTimeoutRef.current = setTimeout(startVerdict, 5200);
       } catch {
         startVerdict();
       }
     } else {
-      callTimerTimeoutRef.current = window.setTimeout(startVerdict, 2500);
+      callTimerTimeoutRef.current = setTimeout(startVerdict, 2500);
     }
   };
 
