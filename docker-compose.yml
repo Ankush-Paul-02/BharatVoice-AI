@@ -1,0 +1,14 @@
+services:
+  bharatvoice-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - APP_MODE=${APP_MODE:-demo}
+      - API_BASE_URL=${API_BASE_URL:-}
+      - AI_API_KEY=${AI_API_KEY:-}
+      - SPEECH_PROVIDER=${SPEECH_PROVIDER:-mock}
+    restart: unless-stopped

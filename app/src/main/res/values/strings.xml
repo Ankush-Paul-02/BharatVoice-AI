@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">BharatVoice AI</string>
+    <string name="app_subtitle">Your Voice, Your Access.</string>
+    <string name="welcome_title">Namaste! Aapka BharatVoice AI mein swagat hai.</string>
+    <string name="welcome_subtitle">Aap apni bhasha mein boliye. Main aapki madad karunga.</string>
+    <string name="mic_cta_label">Bolne ke liye dabayein</string>
+    <string name="mic_listening_label">Sun raha hoon… Boliye</string>
+    <string name="mic_content_description">Microphone button to start or stop voice command</string>
+    <string name="logo_content_description">BharatVoice AI logo</string>
+    <string name="language_selector_label">Language</string>
+    <string name="demo_simulate_scam_sms">Simulate Scam SMS</string>
+    <string name="demo_simulate_fake_call">Simulate Fake Call</string>
+    <string name="demo_simulate_noise">Simulate Noise</string>
+    <string name="call_screen_title">Simulated Call-Analysis Prototype</string>
+    <string name="call_warning_headline">Potential Fraudulent Call</string>
+    <string name="call_end_demo_button">End Demo Call</string>
+    <string name="scam_warning_headline">Possible Scam Detected</string>
+    <string name="confirm_send_button">Haan, Bhejein</string>
+    <string name="cancel_send_button">Nahi, Radd Karein</string>
+    <string name="misheard_prompt">Did you say this?</string>
+    <string name="misheard_yes">Yes, continue</string>
+    <string name="misheard_retry">Try again</string>
+    <string name="misheard_edit">Edit text</string>
+    <string name="text_fallback_placeholder">Yahan likhein ya neeche se chunein…</string>
+    <string name="text_fallback_send">Bhejein</string>
+    <string name="chip_open_whatsapp">WhatsApp kholo</string>
+    <string name="chip_send_message">Message bhejo</string>
+    <string name="chip_check_bank_sms">Bank message check karo</string>
+    <string name="chip_need_help">Madad chahiye</string>
+</resources>

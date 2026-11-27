@@ -1,0 +1,6 @@
+{
+  "name": "BharatVoice AI",
+  "description": "Voice-first accessibility companion for Indian senior citizens featuring multilingual local voice commands, simulated WhatsApp messaging, Scam Shield SMS analysis, and simulated call fraud protection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
