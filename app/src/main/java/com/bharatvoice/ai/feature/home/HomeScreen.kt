@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ContactPhone
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Language
@@ -85,8 +86,10 @@ import com.bharatvoice.ai.core.common.VoiceInteractionState
 import com.bharatvoice.ai.core.design.BharatVoiceDesign
 import com.bharatvoice.ai.domain.model.Contact
 import com.bharatvoice.ai.domain.model.ConversationEntry
+import com.bharatvoice.ai.domain.model.ScamAnalysisResult
 import com.bharatvoice.ai.domain.model.SenderRole
 import com.bharatvoice.ai.feature.scamshield.ScamShieldSection
+import com.bharatvoice.ai.feature.scamshield.TodaysSmsInboxCard
 import com.bharatvoice.ai.feature.settings.LanguageSelectorDialog
 import com.bharatvoice.ai.feature.voice.BharatVoiceUiState
 import com.bharatvoice.ai.feature.whatsapp.ContactSelectionCard
@@ -110,9 +113,16 @@ fun HomeScreen(
     onSimulateSafeSms: () -> Unit,
     onAnalyzeSms: () -> Unit,
     onDismissScamPanel: () -> Unit,
+    onSelectSmsFromTodayList: (ScamAnalysisResult) -> Unit,
+    onSpeakTodaysSmsSummary: () -> Unit,
+    onScanRealDeviceSms: () -> Unit,
     onSimulateFakeCall: () -> Unit,
     onSimulateNoise: () -> Unit,
     onSelectContact: (Contact) -> Unit,
+    onPickRealDeviceContact: () -> Unit,
+    onSyncAllRealDeviceContacts: () -> Unit,
+    onAddCustomRealContact: (String, String) -> Unit,
+    onOpenRealWhatsAppOrSms: (Contact, String) -> Unit,
     onPresetCommand: (String) -> Unit,
     onConfirmSend: () -> Unit,
     onCancelAction: () -> Unit,
@@ -189,7 +199,7 @@ fun HomeScreen(
                     )
                 }
 
-                // 3. ACTIVE SCAM SHIELD DEMO CARD (Placed right below demo buttons so evaluator sees it immediately without scrolling!)
+                // 3. ACTIVE SCAM SHIELD DETAIL CARD (Shown right below demo buttons when an SMS is clicked)
                 if (uiState.activeSmsPreview != null) {
                     item(key = "scam_shield") {
                         ScamShieldSection(
@@ -204,7 +214,7 @@ fun HomeScreen(
                     }
                 }
 
-                // 4. ACTIVE WHATSAPP / VOICE WORKFLOW STAGE (Shown prominently at the top when active)
+                // 4. ACTIVE WHATSAPP / REAL CONTACTS WORKFLOW STAGE
                 item(key = "workflow_stage") {
                     when (val state = uiState.interactionState) {
                         is VoiceInteractionState.Clarification.ContactSelection -> {
@@ -212,6 +222,9 @@ fun HomeScreen(
                                 prompt = state.prompt,
                                 candidates = state.candidates,
                                 onSelectContact = onSelectContact,
+                                onPickRealDeviceContact = onPickRealDeviceContact,
+                                onSyncAllRealDeviceContacts = onSyncAllRealDeviceContacts,
+                                onAddCustomRealContact = onAddCustomRealContact,
                                 onCancel = onCancelAction
                             )
                         }
@@ -240,6 +253,7 @@ fun HomeScreen(
                                 messageBody = state.messageBody,
                                 spokenPrompt = state.spokenPrompt,
                                 onConfirmSend = onConfirmSend,
+                                onOpenInRealWhatsAppOrSms = onOpenRealWhatsAppOrSms,
                                 onCancelSend = onCancelAction
                             )
                         }
@@ -258,7 +272,7 @@ fun HomeScreen(
                     }
                 }
 
-                // 5. Current Assistant State & Live Spoken Output Card (with Speak Out Loud button)
+                // 5. Current Assistant State & Live Spoken Output Card
                 item(key = "state_banner") {
                     AssistantStateBanner(
                         interactionState = uiState.interactionState,
@@ -268,7 +282,26 @@ fun HomeScreen(
                     )
                 }
 
-                // 6. Calm Welcome Card
+                // 6. TODAY'S SMS INBOX CARD (Lists Today's SMS and marks each as SAFE ✅ or UNSAFE 🚨)
+                item(key = "todays_sms_inbox") {
+                    TodaysSmsInboxCard(
+                        todaysSmsResults = uiState.todaysSmsResults,
+                        selectedSmsId = uiState.activeSmsPreview?.id,
+                        onSelectSmsItem = onSelectSmsFromTodayList,
+                        onSpeakSummaryOutLoud = onSpeakTodaysSmsSummary,
+                        onScanRealDeviceSms = onScanRealDeviceSms
+                    )
+                }
+
+                // 7. Quick Voice Command Chips & Real Contacts Messaging Card
+                item(key = "quick_commands") {
+                    QuickCommandsCard(
+                        onPresetCommand = onPresetCommand,
+                        onPickRealDeviceContact = onPickRealDeviceContact
+                    )
+                }
+
+                // 8. Calm Welcome Card
                 item(key = "welcome_card") {
                     WelcomeCard(
                         heading = strings.welcomeHeading,
@@ -277,14 +310,7 @@ fun HomeScreen(
                     )
                 }
 
-                // 7. Quick Voice Command Chips & Guided WhatsApp Demo
-                item(key = "quick_commands") {
-                    QuickCommandsCard(
-                        onPresetCommand = onPresetCommand
-                    )
-                }
-
-                // 8. Recent Conversation History
+                // 9. Recent Conversation History
                 if (uiState.conversationHistory.isNotEmpty()) {
                     item(key = "history_header") {
                         Text(
@@ -513,7 +539,7 @@ private fun AssistantStateBanner(
             Quad("⚠️ Please confirm before sending", colors.confirmationBg, colors.confirmationBorder, colors.confirmationText)
 
         is VoiceInteractionState.Executing ->
-            Quad("⏳ Sending simulated message…", colors.accentTint, colors.accent, colors.accent)
+            Quad("⏳ Sending message…", colors.accentTint, colors.accent, colors.accent)
 
         is VoiceInteractionState.Completed ->
             Quad("✅ Task Completed", colors.successTint, colors.success, colors.success)
@@ -702,7 +728,8 @@ private fun WelcomeCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickCommandsCard(
-    onPresetCommand: (String) -> Unit
+    onPresetCommand: (String) -> Unit,
+    onPickRealDeviceContact: () -> Unit
 ) {
     val colors = BharatVoiceDesign.colors
     Card(
@@ -716,7 +743,7 @@ private fun QuickCommandsCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Tap a Voice Command (Speaks Out Loud 🔊)",
+                text = "WhatsApp & Real Contacts Voice Commands",
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.primaryText,
                 fontWeight = FontWeight.Bold
@@ -761,6 +788,31 @@ private fun QuickCommandsCard(
                         modifier = Modifier.size(24.dp)
                     )
                 }
+            }
+
+            // Pick a Real Contact from the Android Phone directly
+            OutlinedButton(
+                onClick = onPickRealDeviceContact,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .testTag("home_pick_real_contact_button"),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.5.dp, colors.accent)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ContactPhone,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Message Real Phone Contact (App Contacts)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.accent,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             // 4 Preset Command Chips
@@ -847,12 +899,6 @@ private fun ConversationBubble(entry: ConversationEntry) {
     }
 }
 
-/**
- * Redesigned, sleek Apple-inspired bottom voice section:
- * - Centered 96dp circular Microphone button with pulsing aura
- * - Clear status headline ("Bolne ke liye dabayein")
- * - Quick "🔊 Speak Out Loud" and "⌨️ Type" pill buttons without crowding the screen
- */
 @Composable
 private fun CleanVoiceBottomBar(
     interactionState: VoiceInteractionState,
@@ -900,7 +946,6 @@ private fun CleanVoiceBottomBar(
                     .padding(horizontal = 18.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Optional collapsible large-font keyboard input row
                 androidx.compose.animation.AnimatedVisibility(
                     visible = showKeyboardInput,
                     enter = fadeIn(),
@@ -960,7 +1005,6 @@ private fun CleanVoiceBottomBar(
                     }
                 }
 
-                // Balanced row: [Speak Out Loud]  --  [96dp Mic Button]  --  [Type Command]
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -990,7 +1034,6 @@ private fun CleanVoiceBottomBar(
                         )
                     }
 
-                    // Prominent 96dp circular Microphone button
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(102.dp)

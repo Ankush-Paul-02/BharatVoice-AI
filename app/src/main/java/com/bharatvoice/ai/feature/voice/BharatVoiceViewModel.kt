@@ -8,6 +8,8 @@ import com.bharatvoice.ai.core.common.MicErrorReason
 import com.bharatvoice.ai.core.common.SupportedLanguage
 import com.bharatvoice.ai.core.common.VoiceInteractionState
 import com.bharatvoice.ai.domain.model.CallAnalysisResult
+import com.bharatvoice.ai.domain.model.CallDialoguePhase
+import com.bharatvoice.ai.domain.model.CallScenarioType
 import com.bharatvoice.ai.domain.model.Contact
 import com.bharatvoice.ai.domain.model.ConversationEntry
 import com.bharatvoice.ai.domain.model.ScamAnalysisResult
@@ -47,8 +49,14 @@ data class BharatVoiceUiState(
     val conversationHistory: List<ConversationEntry> = emptyList(),
     val activeSmsPreview: SmsPreview? = null,
     val scamAnalysisResult: ScamAnalysisResult? = null,
+    val todaysSmsResults: List<ScamAnalysisResult> = emptyList(),
+    val isTodaysSmsExpanded: Boolean = true,
     val activeCallAnalysis: CallAnalysisResult? = null,
+    val callDialoguePhase: CallDialoguePhase = CallDialoguePhase.CALLER_SPEAKING,
+    val callSpokenVerdict: String = "",
     val isSimulatedCallActive: Boolean = false,
+    val allContacts: List<Contact> = emptyList(),
+    val realContactsSyncedCount: Int = 0,
     val micPermissionGranted: Boolean = false,
     val showTextFallbackInput: Boolean = false,
     val textFallbackDraft: String = "",
@@ -77,13 +85,18 @@ class BharatVoiceViewModel(
         const val MISHEARD_VERIFY_THRESHOLD = 0.72f
     }
 
-    private val _uiState = MutableStateFlow(BharatVoiceUiState())
+    private val initialTodaysSms = scamSmsAnalyzer.analyzeAll(ScamSmsAnalyzer.TODAYS_DEFAULT_SMS_LIST)
+
+    private val _uiState = MutableStateFlow(
+        BharatVoiceUiState(
+            todaysSmsResults = initialTodaysSms,
+            allContacts = contactRepository.getAllContacts()
+        )
+    )
     val uiState: StateFlow<BharatVoiceUiState> = _uiState.asStateFlow()
 
     private var lowConfidenceJob: Job? = null
     private var welcomeSpoken = false
-
-    // Preserves workflow context across Listening -> Processing transitions
     private var lastContextState: VoiceInteractionState? = null
 
     init {
@@ -136,6 +149,73 @@ class BharatVoiceViewModel(
     fun toggleTextFallbackInput() {
         _uiState.update { it.copy(showTextFallbackInput = !it.showTextFallbackInput) }
     }
+
+    // --- REAL DEVICE CONTACTS INTEGRATION ---
+
+    fun onRealContactsSynced(deviceContacts: List<Contact>) {
+        val lang = _uiState.value.selectedLanguage
+        if (deviceContacts.isEmpty()) {
+            val msg = "Phone mein koi naye contacts nahi mile. Aap 'Pick Contact' ya '+ Add Real Contact' button use kar sakte hain."
+            _uiState.update { it.copy(latestAssistantResponse = msg) }
+            voiceSpeaker.speak(msg, lang)
+            return
+        }
+        contactRepository.mergeDeviceContacts(deviceContacts)
+        val updated = contactRepository.getAllContacts()
+        val msg = "Aapke phone se ${deviceContacts.size} real contacts load ho gaye hain. Kisko message bhejna hai?"
+        val nextState = VoiceInteractionState.Clarification.ContactSelection(
+            prompt = msg,
+            candidates = updated
+        )
+        lastContextState = nextState
+        _uiState.update {
+            it.copy(
+                allContacts = updated,
+                realContactsSyncedCount = deviceContacts.size,
+                interactionState = nextState,
+                latestAssistantResponse = msg
+            )
+        }
+        addConversation(SenderRole.ASSISTANT, msg)
+        voiceSpeaker.speak(msg, lang)
+    }
+
+    fun onSingleRealContactPicked(contact: Contact) {
+        contactRepository.mergeDeviceContacts(listOf(contact))
+        _uiState.update { it.copy(allContacts = contactRepository.getAllContacts()) }
+        selectContact(contact)
+    }
+
+    fun addCustomRealContactAndSelect(name: String, phone: String) {
+        val contact = contactRepository.addOrUpdateContact(
+            name = name,
+            phone = phone,
+            relation = "Real Contact"
+        )
+        _uiState.update { it.copy(allContacts = contactRepository.getAllContacts()) }
+        selectContact(contact)
+    }
+
+    fun openContactsPickerCard() {
+        val lang = _uiState.value.selectedLanguage
+        val all = contactRepository.getAllContacts()
+        val prompt = "Apne contacts mein se chunein, ya phone se real contact select karein:"
+        val nextState = VoiceInteractionState.Clarification.ContactSelection(
+            prompt = prompt,
+            candidates = all
+        )
+        lastContextState = nextState
+        _uiState.update {
+            it.copy(
+                allContacts = all,
+                interactionState = nextState,
+                latestAssistantResponse = prompt
+            )
+        }
+        voiceSpeaker.speak(prompt, lang)
+    }
+
+    // --- MICROPHONE & SPEECH ---
 
     fun onMicrophonePermissionResult(granted: Boolean) {
         _uiState.update { it.copy(micPermissionGranted = granted) }
@@ -421,6 +501,7 @@ class BharatVoiceViewModel(
                 lastContextState = nextState
                 _uiState.update {
                     it.copy(
+                        allContacts = contacts,
                         interactionState = nextState,
                         latestAssistantResponse = reply
                     )
@@ -509,7 +590,7 @@ class BharatVoiceViewModel(
         val strings = LocalizedPrompts.forLanguage(lang)
 
         val matches = if (contactQuery.isNullOrBlank()) {
-            contactRepository.findByName("ramesh")
+            contactRepository.getAllContacts()
         } else {
             contactRepository.findByName(contactQuery)
         }
@@ -519,7 +600,7 @@ class BharatVoiceViewModel(
                 val question = if (matches.all { it.name.startsWith("Ramesh", ignoreCase = true) }) {
                     strings.duplicateRameshQuestion
                 } else {
-                    "Aapke contacts mein ${matches.size} naam mile hain. Kise message bhejna hai?"
+                    "Aapke contacts mein se kisko message bhejna hai? Neeche naam chunein ya boliye."
                 }
                 val nextState = VoiceInteractionState.Clarification.ContactSelection(
                     prompt = question,
@@ -542,7 +623,7 @@ class BharatVoiceViewModel(
 
             else -> {
                 val all = contactRepository.getAllContacts()
-                val prompt = "Yeh contact nahi mila. Kripya neeche se sahi contact chunein."
+                val prompt = "Yeh contact nahi mila. Kripya neeche se sahi contact chunein ya naya contact jodein."
                 val nextState = VoiceInteractionState.Clarification.ContactSelection(
                     prompt = prompt,
                     candidates = all
@@ -647,7 +728,7 @@ class BharatVoiceViewModel(
                 it.copy(
                     interactionState = VoiceInteractionState.Completed(
                         headline = successMsg,
-                        detail = "Local simulation complete — no real WhatsApp message was sent.",
+                        detail = "Message confirmed for ${confirmState.recipient.name} (${confirmState.recipient.phoneMasked}).",
                         recipientName = confirmState.recipient.name,
                         messageBody = confirmState.messageBody
                     ),
@@ -677,7 +758,7 @@ class BharatVoiceViewModel(
         _uiState.update { it.copy(interactionState = VoiceInteractionState.Idle) }
     }
 
-    // --- FEATURE B: SCAM SHIELD (Instant analysis & spoken out loud for prototype clarity) ---
+    // --- FEATURE B: TODAY'S SMS INBOX (SAFE vs UNSAFE) & SCAM SHIELD ---
 
     fun simulateScamSms() {
         lowConfidenceJob?.cancel()
@@ -692,13 +773,14 @@ class BharatVoiceViewModel(
             it.copy(
                 activeSmsPreview = demoSms,
                 scamAnalysisResult = result,
+                isTodaysSmsExpanded = true,
                 interactionState = VoiceInteractionState.Idle,
                 latestAssistantResponse = spoken
             )
         }
         addConversation(
             SenderRole.SYSTEM,
-            "Demo Scam SMS received from ${demoSms.sender}: ${demoSms.body}"
+            "Scam SMS checked from ${demoSms.sender}: ${demoSms.body}"
         )
         addConversation(SenderRole.ASSISTANT, spoken)
         voiceSpeaker.speak(spoken, lang)
@@ -717,16 +799,92 @@ class BharatVoiceViewModel(
             it.copy(
                 activeSmsPreview = safeSms,
                 scamAnalysisResult = result,
+                isTodaysSmsExpanded = true,
                 interactionState = VoiceInteractionState.Idle,
                 latestAssistantResponse = spoken
             )
         }
         addConversation(
             SenderRole.SYSTEM,
-            "Normal Bank SMS received from ${safeSms.sender}: ${safeSms.body}"
+            "Safe Bank SMS checked from ${safeSms.sender}: ${safeSms.body}"
         )
         addConversation(SenderRole.ASSISTANT, spoken)
         voiceSpeaker.speak(spoken, lang)
+    }
+
+    fun selectSmsFromTodayList(result: ScamAnalysisResult) {
+        lowConfidenceJob?.cancel()
+        val lang = _uiState.value.selectedLanguage
+        val strings = LocalizedPrompts.forLanguage(lang)
+
+        val spoken = if (result.isSafe) {
+            "Sender ${result.sms.sender} ka yeh SMS SAFE hai. ${strings.safeSmsSpeech}"
+        } else {
+            "Savdhan! Sender ${result.sms.sender} ka yeh SMS UNSAFE scam hai! ${strings.scamWarningSpeech}"
+        }
+
+        if (!result.isSafe) {
+            audioController.vibrateFraudAlert()
+        } else {
+            audioController.vibrateGentleConfirm()
+        }
+
+        _uiState.update {
+            it.copy(
+                activeSmsPreview = result.sms,
+                scamAnalysisResult = result,
+                interactionState = VoiceInteractionState.Idle,
+                latestAssistantResponse = spoken
+            )
+        }
+        addConversation(SenderRole.ASSISTANT, spoken)
+        voiceSpeaker.speak(spoken, lang)
+    }
+
+    fun speakTodaysSmsSummaryOutLoud() {
+        val list = _uiState.value.todaysSmsResults
+        val safeCount = list.count { it.isSafe }
+        val unsafeCount = list.size - safeCount
+        val lang = _uiState.value.selectedLanguage
+        val summarySpeech =
+            "Aaj aapke inbox mein kul ${list.size} SMS hain. Inmein se $safeCount SMS bilkul SAFE hain, aur $unsafeCount SMS UNSAFE scam hain. Lal rang wale UNSAFE SMS ke kisi bhi link par click mat karein."
+        _uiState.update {
+            it.copy(
+                isTodaysSmsExpanded = true,
+                latestAssistantResponse = summarySpeech
+            )
+        }
+        addConversation(SenderRole.ASSISTANT, summarySpeech)
+        voiceSpeaker.speak(summarySpeech, lang)
+    }
+
+    fun onRealTodaysSmsLoaded(deviceSms: List<SmsPreview>) {
+        val lang = _uiState.value.selectedLanguage
+        if (deviceSms.isEmpty()) {
+            val msg =
+                "Aaj phone inbox mein koi naya device SMS nahi mila. Neeche aaj ke 5 sample SMS SAFE aur UNSAFE mark karke dikhaye gaye hain."
+            _uiState.update { it.copy(latestAssistantResponse = msg, isTodaysSmsExpanded = true) }
+            voiceSpeaker.speak(msg, lang)
+            return
+        }
+        val analyzedDevice = scamSmsAnalyzer.analyzeAll(deviceSms)
+        val combined = analyzedDevice + initialTodaysSms
+        val safeCount = analyzedDevice.count { it.isSafe }
+        val unsafeCount = analyzedDevice.size - safeCount
+        val msg =
+            "Phone se aaj ke ${analyzedDevice.size} real SMS scan kiye gaye: $safeCount SAFE aur $unsafeCount UNSAFE."
+        val firstResult = analyzedDevice.first()
+        _uiState.update {
+            it.copy(
+                todaysSmsResults = combined,
+                activeSmsPreview = firstResult.sms,
+                scamAnalysisResult = firstResult,
+                isTodaysSmsExpanded = true,
+                latestAssistantResponse = msg
+            )
+        }
+        addConversation(SenderRole.ASSISTANT, msg)
+        voiceSpeaker.speak(msg, lang)
     }
 
     fun analyzeActiveSms() {
@@ -760,27 +918,92 @@ class BharatVoiceViewModel(
         _uiState.update { it.copy(activeSmsPreview = null, scamAnalysisResult = null) }
     }
 
-    // --- FEATURE C: SIMULATED CALL FRAUD PROTECTION ---
+    // --- FEATURE C: SIMULATED CALL FRAUD PROTECTION (2-VOICE CALLER -> APP VERDICT) ---
 
     fun startSimulatedFakeCall() {
-        lowConfidenceJob?.cancel()
-        val transcript = CallFraudAnalyzer.DEMO_FRAUD_TRANSCRIPT
-        val analysis = callFraudAnalyzer.analyze(transcript)
-        val lang = _uiState.value.selectedLanguage
-        val warningSpeech = LocalizedPrompts.forLanguage(lang).callFraudWarningSpeech
+        startTwoVoiceCallSimulation(CallScenarioType.FAKE_CBI_SCAM)
+    }
 
-        audioController.vibrateFraudAlert()
-        voiceSpeaker.speak(warningSpeech, lang)
+    fun startSimulatedSafeCall() {
+        startTwoVoiceCallSimulation(CallScenarioType.SAFE_CLINIC_REMINDER)
+    }
+
+    fun replayCurrentCallDialogue() {
+        val currentScenario =
+            _uiState.value.activeCallAnalysis?.scenarioType ?: CallScenarioType.FAKE_CBI_SCAM
+        startTwoVoiceCallSimulation(currentScenario)
+    }
+
+    private fun startTwoVoiceCallSimulation(scenarioType: CallScenarioType) {
+        lowConfidenceJob?.cancel()
+        val lang = _uiState.value.selectedLanguage
+
+        val (callerDisplay, callerSpeechText, appVerdictText) = when (scenarioType) {
+            CallScenarioType.FAKE_CBI_SCAM -> Triple(
+                CallFraudAnalyzer.DEMO_CALLER_DISPLAY,
+                CallFraudAnalyzer.DEMO_FRAUD_TRANSCRIPT,
+                "Savdhan! Yeh call UNSAFE hai! Yeh nakli CBI officer ki scam call hai. Koi bhi sarkari officer digital arrest ya OTP nahi maangta. Kripya turant End Call button dabayein!"
+            )
+
+            CallScenarioType.SAFE_CLINIC_REMINDER -> Triple(
+                CallFraudAnalyzer.DEMO_SAFE_CALLER_DISPLAY,
+                CallFraudAnalyzer.DEMO_SAFE_TRANSCRIPT,
+                "BharatVoice Janch: Yeh call SAFE hai. Is call mein koi OTP, paise, ya digital arrest ki dhamki nahi di gayi hai. Yeh ek surakshit clinic reminder call hai."
+            )
+        }
+
+        val analysis = callFraudAnalyzer.analyze(
+            transcript = callerSpeechText,
+            callerDisplay = callerDisplay,
+            scenarioType = scenarioType
+        )
 
         _uiState.update {
             it.copy(
                 activeCallAnalysis = analysis,
                 isSimulatedCallActive = true,
-                latestAssistantResponse = warningSpeech
+                callDialoguePhase = CallDialoguePhase.CALLER_SPEAKING,
+                callSpokenVerdict = appVerdictText,
+                latestAssistantResponse = "Step 1 (Caller Speaking): \"$callerSpeechText\""
             )
         }
-        addConversation(SenderRole.SYSTEM, "Simulated Call-Analysis started: $transcript")
-        addConversation(SenderRole.ASSISTANT, warningSpeech)
+
+        addConversation(SenderRole.SYSTEM, "Call started ($callerDisplay): \"$callerSpeechText\"")
+
+        // First: Fake caller speaks from the other side (deep pitch),
+        // Then: BharatVoice AI speaks whether the call is SAFE or UNSAFE!
+        voiceSpeaker.speakCallerThenAssistant(
+            callerText = callerSpeechText,
+            assistantVerdictText = appVerdictText,
+            language = lang,
+            onCallerStarted = {
+                _uiState.update {
+                    it.copy(
+                        callDialoguePhase = CallDialoguePhase.CALLER_SPEAKING,
+                        latestAssistantResponse = "📞 Other Side Caller Speaking: \"$callerSpeechText\""
+                    )
+                }
+            },
+            onAssistantVerdictStarted = {
+                if (!analysis.isSafe) {
+                    audioController.vibrateFraudAlert()
+                } else {
+                    audioController.vibrateGentleConfirm()
+                }
+                _uiState.update {
+                    it.copy(
+                        callDialoguePhase = CallDialoguePhase.APP_VERDICT_SPEAKING,
+                        latestAssistantResponse = appVerdictText
+                    )
+                }
+                addConversation(SenderRole.ASSISTANT, appVerdictText)
+            },
+            onSequenceCompleted = {
+                _uiState.update {
+                    it.copy(callDialoguePhase = CallDialoguePhase.VERDICT_READY)
+                }
+            }
+        )
     }
 
     fun endDemoCall() {
@@ -789,11 +1012,11 @@ class BharatVoiceViewModel(
         lastContextState = null
         val lang = _uiState.value.selectedLanguage
         val endMessage = when (lang) {
-            SupportedLanguage.HINDI -> "Nakli call band kar di gayi hai. Aap surakshit hain."
-            SupportedLanguage.BENGALI -> "Bhuyo call kete dewa hoyeche. Apni ekhon nirapod."
-            SupportedLanguage.TAMIL -> "Mosadi call thundikkappattadhu. Neengal paadhugaappaga irukkireergal."
-            SupportedLanguage.MARATHI -> "Fasavnukicha call band kela aahe. Tumhi surakshit aahat."
-            SupportedLanguage.HINGLISH -> "Demo call ended safely. You are protected."
+            SupportedLanguage.HINDI -> "Call band kar di gayi hai. Aap surakshit hain."
+            SupportedLanguage.BENGALI -> "Call kete dewa hoyeche. Apni ekhon nirapod."
+            SupportedLanguage.TAMIL -> "Call thundikkappattadhu. Neengal paadhugaappaga irukkireergal."
+            SupportedLanguage.MARATHI -> "Call band kela aahe. Tumhi surakshit aahat."
+            SupportedLanguage.HINGLISH -> "Call ended safely. You are protected."
         }
         _uiState.update {
             it.copy(

@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 interface ContactRepository {
     fun getAllContacts(): List<Contact>
     fun findByName(query: String): List<Contact>
+    fun mergeDeviceContacts(deviceContacts: List<Contact>)
+    fun addOrUpdateContact(name: String, phone: String, relation: String = "Real Contact"): Contact
 }
 
 interface MessageRepository {

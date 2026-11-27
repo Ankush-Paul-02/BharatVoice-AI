@@ -3,6 +3,7 @@ package com.bharatvoice.ai.feature.scamshield
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GppBad
+import androidx.compose.material.icons.filled.PhonelinkSetup
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
@@ -85,7 +87,6 @@ fun ScamShieldSection(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Top Bar: Prototype Feature Label + Close Button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -107,12 +108,19 @@ fun ScamShieldSection(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
-                        Text(
-                            text = "SCAM SHIELD • SMS DEMO",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = borderColor,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = borderColor
+                        ) {
+                            Text(
+                                text = analysisResult?.safetyBadgeText ?: "SMS CHECK",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.cardSurface,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = analysisResult?.headline ?: "Bank SMS Check",
                             style = MaterialTheme.typography.titleLarge,
@@ -133,7 +141,7 @@ fun ScamShieldSection(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close Scam Shield demo",
+                        contentDescription = "Close Scam Shield detail",
                         tint = colors.secondaryText
                     )
                 }
@@ -158,7 +166,7 @@ fun ScamShieldSection(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Step 1 • SMS Received from ${smsPreview.sender}",
+                            text = "SMS from ${smsPreview.sender} • ${smsPreview.receivedTime}",
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.accent,
                             fontWeight = FontWeight.Bold
@@ -187,7 +195,7 @@ fun ScamShieldSection(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            text = "Step 2 • What BharatVoice Speaks Out Loud:",
+                            text = "🔊 What BharatVoice Speaks Out Loud:",
                             style = MaterialTheme.typography.labelMedium,
                             color = borderColor,
                             fontWeight = FontWeight.Bold
@@ -203,7 +211,7 @@ fun ScamShieldSection(
                         if (analysisResult.indicators.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "3 Red Flags Found in This SMS:",
+                                text = "Why this SMS is UNSAFE (${analysisResult.indicators.size} Red Flags):",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = borderColor,
                                 fontWeight = FontWeight.Bold
@@ -222,7 +230,6 @@ fun ScamShieldSection(
                 }
             }
 
-            // Big "Speak Out Loud" Button so evaluator hears it anytime
             Button(
                 onClick = onSpeakWarningOutLoud,
                 modifier = Modifier
@@ -242,49 +249,286 @@ fun ScamShieldSection(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Speak Result Out Loud (Aawaz Mein Sunein)",
+                    text = "Speak Result Out Loud (Aawaz Sunein)",
                     style = MaterialTheme.typography.labelLarge
                 )
             }
+        }
+    }
+}
 
-            // Toggle between Scam SMS & Normal Safe Bank SMS for easy evaluator comparison
+/**
+ * Today's SMS Inbox Card listing all of Today's SMS messages and clearly marking each one as
+ * SAFE (green badge) or UNSAFE (red badge), with one-tap spoken voice explanation and real device SMS scan.
+ */
+@Composable
+fun TodaysSmsInboxCard(
+    todaysSmsResults: List<ScamAnalysisResult>,
+    selectedSmsId: String?,
+    onSelectSmsItem: (ScamAnalysisResult) -> Unit,
+    onSpeakSummaryOutLoud: () -> Unit,
+    onScanRealDeviceSms: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = BharatVoiceDesign.colors
+    val safeCount = todaysSmsResults.count { it.isSafe }
+    val unsafeCount = todaysSmsResults.size - safeCount
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("todays_sms_inbox_card"),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.cardSurface),
+        border = BorderStroke(1.5.dp, colors.border)
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header + Summary Counts
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Today's SMS (Safe vs Unsafe)",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semanticHeading()
+                    )
+                    Text(
+                        text = "Tap any SMS to hear if it is SAFE or UNSAFE out loud",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.secondaryText
+                    )
+                }
+            }
+
+            // SAFE vs UNSAFE Count Summary Pills
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (isScam) {
-                    OutlinedButton(
-                        onClick = onTrySafeSms,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .seniorTouchTarget()
-                            .testTag("load_safe_bank_sms_button"),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.5.dp, colors.success)
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.dangerTint,
+                    border = BorderStroke(1.5.dp, colors.danger)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                     ) {
+                        Icon(
+                            imageVector = Icons.Default.GppBad,
+                            contentDescription = null,
+                            tint = colors.danger,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "✅ Test Safe Bank SMS (Compare)",
+                            text = "$unsafeCount UNSAFE 🚨",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.danger,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.successTint,
+                    border = BorderStroke(1.5.dp, colors.success)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VerifiedUser,
+                            contentDescription = null,
+                            tint = colors.success,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "$safeCount SAFE ✅",
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.success,
                             fontWeight = FontWeight.Bold
                         )
                     }
-                } else {
-                    OutlinedButton(
-                        onClick = onTryScamSms,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .seniorTouchTarget()
-                            .testTag("load_scam_bank_sms_button"),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.5.dp, colors.danger)
-                    ) {
+                }
+            }
+
+            // Action Buttons: Speak Summary Out Loud + Scan Real Phone SMS
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onSpeakSummaryOutLoud,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .testTag("speak_todays_sms_summary_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = colors.cardSurface
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Speak All",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onScanRealDeviceSms,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .testTag("scan_real_device_sms_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    border = BorderStroke(1.5.dp, colors.accent)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PhonelinkSetup,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Scan Phone SMS",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.accent,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // Individual Today's SMS Rows Marked SAFE or UNSAFE
+            todaysSmsResults.forEachIndexed { index, item ->
+                val isSafe = item.isSafe
+                val badgeBg = if (isSafe) colors.success else colors.danger
+                val cardBg = if (isSafe) colors.successTint else colors.dangerTint
+                val cardBorder = if (isSafe) colors.successBorder else colors.dangerBorder
+                val isSelected = item.sms.id == selectedSmsId
+
+                Surface(
+                    onClick = { onSelectSmsItem(item) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .seniorTouchTarget()
+                        .testTag("todays_sms_row_$index"),
+                    shape = RoundedCornerShape(18.dp),
+                    color = cardBg,
+                    border = BorderStroke(
+                        width = if (isSelected) 2.5.dp else 1.5.dp,
+                        color = if (isSelected) badgeBg else cardBorder
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = if (isSafe) Icons.Default.VerifiedUser else Icons.Default.GppBad,
+                                    contentDescription = item.safetyBadgeText,
+                                    tint = badgeBg,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = item.sms.sender,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.primaryText,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = item.sms.receivedTime,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.secondaryText
+                                    )
+                                }
+                            }
+
+                            // SAFE / UNSAFE Badge + Speaker Icon
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = badgeBg
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (isSafe) "SAFE ✅" else "UNSAFE 🚨",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.cardSurface,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "🚨 Test Fake KYC Scam SMS",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.danger,
-                            fontWeight = FontWeight.Bold
+                            text = item.sms.body,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.primaryText
                         )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (isSafe) {
+                                    "✓ No phishing link or OTP request"
+                                } else {
+                                    "⚠ ${item.indicators.joinToString(" • ") { it.title }}"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = badgeBg,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = "Tap to hear out loud",
+                                tint = badgeBg,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }

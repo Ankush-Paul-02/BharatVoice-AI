@@ -7,7 +7,9 @@ data class Contact(
     val name: String,
     val relation: String,
     val phoneMasked: String,
-    val initials: String
+    val initials: String,
+    val rawPhoneNumber: String = "",
+    val isRealDeviceContact: Boolean = false
 )
 
 data class SimulatedMessage(
@@ -72,6 +74,7 @@ data class RiskIndicator(
 )
 
 data class SmsPreview(
+    val id: String = "",
     val sender: String,
     val body: String,
     val receivedTime: String,
@@ -85,13 +88,41 @@ data class ScamAnalysisResult(
     val summary: String,
     val indicators: List<RiskIndicator>,
     val safetyNote: String
-)
+) {
+    val isSafe: Boolean
+        get() = riskLevel == RiskLevel.NO_IMMEDIATE_INDICATORS
+
+    val safetyBadgeText: String
+        get() = when (riskLevel) {
+            RiskLevel.HIGH_RISK -> "UNSAFE • SCAM"
+            RiskLevel.CAUTION -> "UNSAFE • CAUTION"
+            RiskLevel.NO_IMMEDIATE_INDICATORS -> "SAFE"
+        }
+}
+
+enum class CallScenarioType {
+    FAKE_CBI_SCAM,
+    SAFE_CLINIC_REMINDER
+}
+
+enum class CallDialoguePhase {
+    CALLER_SPEAKING,
+    APP_VERDICT_SPEAKING,
+    VERDICT_READY
+}
 
 data class CallAnalysisResult(
+    val scenarioType: CallScenarioType = CallScenarioType.FAKE_CBI_SCAM,
     val callerDisplay: String,
     val transcript: String,
     val riskLevel: RiskLevel,
     val headline: String,
     val explanations: List<RiskIndicator>,
     val advisory: String
-)
+) {
+    val isSafe: Boolean
+        get() = riskLevel == RiskLevel.NO_IMMEDIATE_INDICATORS
+
+    val safetyBadgeText: String
+        get() = if (isSafe) "SAFE CALL ✅" else "UNSAFE • FRAUD CALL 🚨"
+}

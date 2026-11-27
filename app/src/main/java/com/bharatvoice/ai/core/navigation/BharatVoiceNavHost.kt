@@ -1,6 +1,8 @@
 package com.bharatvoice.ai.core.navigation
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -13,6 +15,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.bharatvoice.ai.core.permissions.PermissionHelper
+import com.bharatvoice.ai.data.local.AndroidDeviceDataReader
 import com.bharatvoice.ai.feature.callprotection.CallProtectionScreen
 import com.bharatvoice.ai.feature.home.HomeScreen
 import com.bharatvoice.ai.feature.voice.BharatVoiceViewModel
@@ -39,7 +42,39 @@ fun BharatVoiceNavHost(
         }
     }
 
-    // Automatically route to the dedicated Call Protection screen when a simulated call starts
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val loaded = AndroidDeviceDataReader.loadDeviceContacts(context)
+            viewModel.onRealContactsSynced(loaded)
+        } else {
+            viewModel.openContactsPickerCard()
+        }
+    }
+
+    val contactPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickContact()
+    ) { uri ->
+        if (uri != null) {
+            val resolved = AndroidDeviceDataReader.resolvePickedContactUri(context, uri)
+            if (resolved != null) {
+                viewModel.onSingleRealContactPicked(resolved)
+            }
+        }
+    }
+
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val todaysRealSms = AndroidDeviceDataReader.loadTodaysDeviceSms(context)
+            viewModel.onRealTodaysSmsLoaded(todaysRealSms)
+        } else {
+            viewModel.speakTodaysSmsSummaryOutLoud()
+        }
+    }
+
     LaunchedEffect(uiState.isSimulatedCallActive) {
         val currentRoute = navController.currentDestination?.route
         if (uiState.isSimulatedCallActive && currentRoute != BharatVoiceRoutes.ROUTE_CALL_PROTECTION) {
@@ -76,9 +111,60 @@ fun BharatVoiceNavHost(
                 onSimulateSafeSms = viewModel::simulateSafeBankSms,
                 onAnalyzeSms = viewModel::analyzeActiveSms,
                 onDismissScamPanel = viewModel::dismissScamPanel,
+                onSelectSmsFromTodayList = viewModel::selectSmsFromTodayList,
+                onSpeakTodaysSmsSummary = viewModel::speakTodaysSmsSummaryOutLoud,
+                onScanRealDeviceSms = {
+                    if (PermissionHelper.hasSmsPermission(context)) {
+                        val todaysRealSms = AndroidDeviceDataReader.loadTodaysDeviceSms(context)
+                        viewModel.onRealTodaysSmsLoaded(todaysRealSms)
+                    } else {
+                        smsPermissionLauncher.launch(Manifest.permission.READ_SMS)
+                    }
+                },
                 onSimulateFakeCall = viewModel::startSimulatedFakeCall,
                 onSimulateNoise = viewModel::simulateNoiseScenario,
                 onSelectContact = viewModel::selectContact,
+                onPickRealDeviceContact = {
+                    runCatching {
+                        contactPickerLauncher.launch(null)
+                    }.onFailure {
+                        viewModel.openContactsPickerCard()
+                    }
+                },
+                onSyncAllRealDeviceContacts = {
+                    if (PermissionHelper.hasContactsPermission(context)) {
+                        val loaded = AndroidDeviceDataReader.loadDeviceContacts(context)
+                        viewModel.onRealContactsSynced(loaded)
+                    } else {
+                        contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                    }
+                },
+                onAddCustomRealContact = viewModel::addCustomRealContactAndSelect,
+                onOpenRealWhatsAppOrSms = { contact, messageBody ->
+                    val digits = contact.rawPhoneNumber.filter { it.isDigit() }
+                    val encodedMsg = Uri.encode(messageBody)
+                    runCatching {
+                        val waUri = if (digits.isNotBlank()) {
+                            Uri.parse("https://wa.me/$digits?text=$encodedMsg")
+                        } else {
+                            Uri.parse("https://wa.me/?text=$encodedMsg")
+                        }
+                        val waIntent = Intent(Intent.ACTION_VIEW, waUri).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(waIntent)
+                    }.onFailure {
+                        runCatching {
+                            val smsUri = Uri.parse("smsto:${contact.rawPhoneNumber}")
+                            val smsIntent = Intent(Intent.ACTION_SENDTO, smsUri).apply {
+                                putExtra("sms_body", messageBody)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(smsIntent)
+                        }
+                    }
+                    viewModel.confirmAndExecuteSimulatedMessage()
+                },
                 onPresetCommand = viewModel::submitPresetCommand,
                 onConfirmSend = viewModel::confirmAndExecuteSimulatedMessage,
                 onCancelAction = viewModel::cancelPendingAction,
@@ -95,8 +181,11 @@ fun BharatVoiceNavHost(
         composable(route = BharatVoiceRoutes.ROUTE_CALL_PROTECTION) {
             CallProtectionScreen(
                 callAnalysis = uiState.activeCallAnalysis,
-                spokenWarningText = uiState.latestAssistantResponse,
-                onSpeakWarningOutLoud = viewModel::repeatLatestResponseOutLoud,
+                dialoguePhase = uiState.callDialoguePhase,
+                spokenVerdictText = uiState.callSpokenVerdict,
+                onReplayBothVoices = viewModel::replayCurrentCallDialogue,
+                onSwitchToFakeFraudCall = viewModel::startSimulatedFakeCall,
+                onSwitchToSafeClinicCall = viewModel::startSimulatedSafeCall,
                 onEndDemoCall = {
                     viewModel.endDemoCall()
                     navController.popBackStack(BharatVoiceRoutes.ROUTE_HOME, inclusive = false)

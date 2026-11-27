@@ -251,11 +251,42 @@ class BharatVoiceLogicTest {
 
         vm.startSimulatedFakeCall()
         assertTrue(vm.uiState.value.isSimulatedCallActive)
+        // FakeVoiceSpeaker records both Voices: 1) Caller voice, 2) BharatVoice AI Unsafe verdict
+        assertEquals(2, speaker.spokenHistory.size)
+        assertTrue(speaker.spokenHistory[0].first.contains("CBI officer", ignoreCase = true))
+        assertTrue(speaker.spokenHistory[1].first.contains("UNSAFE", ignoreCase = true))
         assertEquals(1, audio.fraudAlertTriggeredCount)
 
         vm.endDemoCall()
         assertFalse(vm.uiState.value.isSimulatedCallActive)
         assertTrue(speaker.stopCount >= 1)
         assertTrue(audio.stopVibrationCount >= 1)
+    }
+
+    @Test
+    fun `todays SMS inbox classifies messages as SAFE and UNSAFE and speaks summary`() = runTest {
+        val speaker = FakeVoiceSpeaker()
+        val vm = createViewModel(speaker = speaker)
+
+        val todaysList = vm.uiState.value.todaysSmsResults
+        assertEquals(5, todaysList.size)
+        assertEquals(3, todaysList.count { it.isSafe })
+        assertEquals(2, todaysList.count { !it.isSafe })
+
+        vm.speakTodaysSmsSummaryOutLoud()
+        assertTrue(speaker.spokenHistory.last().first.contains("SAFE", ignoreCase = true))
+    }
+
+    @Test
+    fun `real contacts can be added and selected for messaging in Android app`() = runTest {
+        val speaker = FakeVoiceSpeaker()
+        val vm = createViewModel(speaker = speaker)
+
+        vm.addCustomRealContactAndSelect("Suresh Ji", "+91 9811122233")
+        val state = vm.uiState.value.interactionState
+        assertTrue(state is VoiceInteractionState.Clarification.MessageComposition)
+        val selected = (state as VoiceInteractionState.Clarification.MessageComposition).selectedContact
+        assertEquals("Suresh Ji", selected.name)
+        assertTrue(selected.isRealDeviceContact)
     }
 }

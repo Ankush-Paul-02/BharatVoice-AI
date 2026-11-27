@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,11 +16,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContactPhone
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
@@ -29,9 +33,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,10 +60,17 @@ fun ContactSelectionCard(
     prompt: String,
     candidates: List<Contact>,
     onSelectContact: (Contact) -> Unit,
+    onPickRealDeviceContact: () -> Unit,
+    onSyncAllRealDeviceContacts: () -> Unit,
+    onAddCustomRealContact: (String, String) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = BharatVoiceDesign.colors
+    var showAddRealContactForm by remember { mutableStateOf(false) }
+    var customName by remember { mutableStateOf("") }
+    var customPhone by remember { mutableStateOf("") }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -64,12 +80,12 @@ fun ContactSelectionCard(
         colors = CardDefaults.cardColors(containerColor = colors.cardSurface),
         border = BorderStroke(1.5.dp, colors.accentBorder)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Text(
-                text = "Simulated WhatsApp • Choose Contact",
+                text = "WhatsApp & SMS • Choose Real or Saved Contact",
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.accent,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -78,14 +94,133 @@ fun ContactSelectionCard(
                 color = colors.primaryText,
                 modifier = Modifier.semanticHeading()
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Real Device Contact Picker & Add Real Contact Buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onPickRealDeviceContact,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .testTag("pick_real_contact_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = colors.cardSurface
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ContactPhone,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Phone Contacts",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = { showAddRealContactForm = !showAddRealContactForm },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .testTag("toggle_add_real_contact_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    border = BorderStroke(1.5.dp, colors.accent)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PersonAdd,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Enter Number",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.accent,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            if (showAddRealContactForm) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.subtleSurface,
+                    border = BorderStroke(1.dp, colors.accentBorder)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Add Real Contact (Name & Mobile Number)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.accent,
+                            fontWeight = FontWeight.Bold
+                        )
+                        OutlinedTextField(
+                            value = customName,
+                            onValueChange = { customName = it },
+                            label = { Text("Contact Name (e.g. Suresh Ji)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = customPhone,
+                            onValueChange = { customPhone = it },
+                            label = { Text("Mobile Number (e.g. +91 9876543210)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                if (customName.isNotBlank() || customPhone.isNotBlank()) {
+                                    onAddCustomRealContact(customName, customPhone)
+                                    showAddRealContactForm = false
+                                    customName = ""
+                                    customPhone = ""
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.success,
+                                contentColor = colors.cardSurface
+                            )
+                        ) {
+                            Text(
+                                text = "Use This Contact",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             candidates.forEachIndexed { index, contact ->
                 Surface(
                     onClick = { onSelectContact(contact) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp)
+                        .padding(vertical = 5.dp)
                         .seniorTouchTarget()
                         .testTag("contact_option_${index}_${contact.id}"),
                     shape = RoundedCornerShape(18.dp),
@@ -100,7 +235,7 @@ fun ContactSelectionCard(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(52.dp)
+                                .size(50.dp)
                                 .clip(CircleShape)
                                 .background(colors.accent),
                             contentAlignment = Alignment.Center
@@ -112,14 +247,31 @@ fun ContactSelectionCard(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        Spacer(modifier = Modifier.width(14.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${index + 1}. ${contact.name}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.primaryText,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "${index + 1}. ${contact.name}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.primaryText,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (contact.isRealDeviceContact) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = colors.success
+                                    ) {
+                                        Text(
+                                            text = "REAL",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.cardSurface,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Text(
                                 text = "${contact.relation} • ${contact.phoneMasked}",
                                 style = MaterialTheme.typography.labelMedium,
@@ -137,12 +289,24 @@ fun ContactSelectionCard(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Tip: Say \"Pehle wale ko\" for #1 or tap a card above.",
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.secondaryText
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onSyncAllRealDeviceContacts,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("sync_device_contacts_button"),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, colors.accentBorder)
+            ) {
+                Text(
+                    text = "📲 Sync All Phone Contacts Into List",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.accent,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onCancel,
                 modifier = Modifier
@@ -171,6 +335,8 @@ fun MessageCompositionCard(
     modifier: Modifier = Modifier
 ) {
     val colors = BharatVoiceDesign.colors
+    var customDraft by remember { mutableStateOf("") }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -198,7 +364,7 @@ fun MessageCompositionCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Selected Contact",
+                        text = "Selected Contact • ${selectedContact.phoneMasked}",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.accent,
                         fontWeight = FontWeight.SemiBold
@@ -230,10 +396,36 @@ fun MessageCompositionCard(
                 )
             ) {
                 Text(
-                    text = "Say / Tap: \"Maine subah ki dawai le li hai.\"",
+                    text = "Tap / Speak: \"Maine subah ki dawai le li hai.\"",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = customDraft,
+                    onValueChange = { customDraft = it },
+                    placeholder = { Text("Or write your own message…") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = {
+                        if (customDraft.isNotBlank()) {
+                            onQuickSampleMessage(customDraft)
+                            customDraft = ""
+                        }
+                    },
+                    modifier = Modifier.height(54.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Next")
+                }
             }
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(
@@ -260,6 +452,7 @@ fun MessageConfirmationYellowCard(
     messageBody: String,
     spokenPrompt: String,
     onConfirmSend: () -> Unit,
+    onOpenInRealWhatsAppOrSms: (Contact, String) -> Unit,
     onCancelSend: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -283,7 +476,7 @@ fun MessageConfirmationYellowCard(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Confirm Before Sending (Demo)",
+                    text = "Confirm Before Sending",
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.confirmationText,
                     fontWeight = FontWeight.Bold,
@@ -299,7 +492,7 @@ fun MessageConfirmationYellowCard(
             ) {
                 Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
                     Text(
-                        text = "Recipient",
+                        text = "Recipient (${recipient.phoneMasked})",
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.secondaryText
                     )
@@ -325,21 +518,14 @@ fun MessageConfirmationYellowCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "Local simulation only — no real WhatsApp message will be sent.",
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.confirmationText
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Button(
                 onClick = onConfirmSend,
                 modifier = Modifier
                     .fillMaxWidth()
                     .seniorTouchTarget()
                     .testTag("confirm_send_button")
-                    .semantics { contentDescription = "Haan, Bhejein. Confirm sending simulated message." },
+                    .semantics { contentDescription = "Haan, Bhejein. Confirm sending message." },
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.success,
@@ -358,7 +544,32 @@ fun MessageConfirmationYellowCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { onOpenInRealWhatsAppOrSms(recipient, messageBody) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .testTag("open_real_whatsapp_sms_button"),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.5.dp, colors.accent)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Open in Real WhatsApp / SMS App",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.accent,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onCancelSend,
                 modifier = Modifier
@@ -409,7 +620,7 @@ fun MessageSuccessGreenCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.CheckCircle,
-                    contentDescription = "Simulated message sent",
+                    contentDescription = "Message sent",
                     tint = colors.success,
                     modifier = Modifier.size(34.dp)
                 )
