@@ -2,21 +2,21 @@ package com.bharatvoice.ai.core.design
 
 import androidx.compose.ui.graphics.Color
 
-// Apple-inspired, high-contrast senior-accessible palette
+// Apple Store-inspired, high-contrast senior-accessible palette
 val PureWhite = Color(0xFFFFFFFF)
-val WarmOffWhite = Color(0xFFF7F8FA)
-val SubtleSurface = Color(0xFFF0F2F7)
-val HairlineBorder = Color(0xFFDDE2EC)
+val WarmOffWhite = Color(0xFFF5F5F7)
+val SubtleSurface = Color(0xFFF5F5F7)
+val HairlineBorder = Color(0xFFE5E5EA)
 
-val NearBlack = Color(0xFF111827)
-val NeutralGrey = Color(0xFF4B5563)
-val MutedGrey = Color(0xFF6B7280)
+val NearBlack = Color(0xFF1D1D1F)
+val NeutralGrey = Color(0xFF6E6E73)
+val MutedGrey = Color(0xFF86868B)
 
-// Trustworthy deep blue primary accent
-val DeepBlue = Color(0xFF0F3D8A)
-val DeepBluePressed = Color(0xFF0A2A61)
-val DeepBlueTint = Color(0xFFEAF1FF)
-val DeepBlueBorder = Color(0xFFBFDBFE)
+// Apple Store signature blue primary accent
+val DeepBlue = Color(0xFF0071E3)
+val DeepBluePressed = Color(0xFF005BB5)
+val DeepBlueTint = Color(0xFFEFF6FF)
+val DeepBlueBorder = Color(0xFFCCE3FF)
 
 // Semantic status colors (high contrast for accessibility)
 val SuccessGreen = Color(0xFF146C3B)

@@ -137,6 +137,18 @@ fun HomeScreen(
 ) {
     val colors = BharatVoiceDesign.colors
     val strings = LocalizedPrompts.forLanguage(uiState.selectedLanguage)
+    val (showJudgeDialog, setShowJudgeDialog) = androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+
+    if (showJudgeDialog) {
+        JudgeRealDevicePopupDialog(
+            onSpeakNote = {
+                onPresetCommand("Madad chahiye")
+            },
+            onDismiss = { setShowJudgeDialog(false) }
+        )
+    }
 
     if (uiState.isLanguageSheetOpen) {
         LanguageSelectorDialog(
@@ -195,7 +207,8 @@ fun HomeScreen(
                     DemoControlsSection(
                         onSimulateScamSms = onSimulateScamSms,
                         onSimulateFakeCall = onSimulateFakeCall,
-                        onSimulateNoise = onSimulateNoise
+                        onSimulateNoise = onSimulateNoise,
+                        onOpenJudgeDialog = { setShowJudgeDialog(true) }
                     )
                 }
 
@@ -345,74 +358,102 @@ private fun HomeHeader(
     onOpenLanguageSelector: () -> Unit
 ) {
     val colors = BharatVoiceDesign.colors
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f)
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_bharatvoice_logo_1795787288010),
-                contentDescription = "BharatVoice AI logo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(50.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .testTag("app_logo")
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "BharatVoice AI",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.primaryText,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semanticHeading()
-                )
-                Text(
-                    text = "Your Voice, Your Access.",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.secondaryText
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        Surface(
-            onClick = onOpenLanguageSelector,
-            modifier = Modifier
-                .seniorTouchTarget()
-                .testTag("language_selector_button")
-                .semantics { contentDescription = "Change language. Current language is $languageLabel." },
-            shape = RoundedCornerShape(16.dp),
-            color = colors.cardSurface,
-            border = BorderStroke(1.5.dp, colors.border)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Language,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(22.dp)
+                Image(
+                    painter = painterResource(id = R.drawable.ic_bharatvoice_logo_1795787288010),
+                    contentDescription = "BharatVoice AI logo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .testTag("app_logo")
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = languageLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.accent,
-                    fontWeight = FontWeight.Bold
-                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "BharatVoice AI",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semanticHeading()
+                    )
+                    Text(
+                        text = "Your Voice, Your Access.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.secondaryText
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Surface(
+                onClick = onOpenLanguageSelector,
+                modifier = Modifier
+                    .seniorTouchTarget()
+                    .testTag("language_selector_button")
+                    .semantics { contentDescription = "Change language. Current language is $languageLabel." },
+                shape = RoundedCornerShape(999.dp),
+                color = colors.cardSurface,
+                border = BorderStroke(1.dp, colors.border)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Language,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = languageLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
+
+        // Apple Store Two-Tone Editorial Headline ("Store. The best way to buy the products you love.")
+        Text(
+            text = androidx.compose.ui.text.buildAnnotatedString {
+                pushStyle(
+                    androidx.compose.ui.text.SpanStyle(
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+                append("BharatVoice. ")
+                pop()
+                pushStyle(
+                    androidx.compose.ui.text.SpanStyle(
+                        color = colors.secondaryText,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                )
+                append("The simplest way to use your phone with your voice.")
+                pop()
+            },
+            style = MaterialTheme.typography.headlineMedium
+        )
     }
 }
 
@@ -420,16 +461,39 @@ private fun HomeHeader(
 private fun DemoControlsSection(
     onSimulateScamSms: () -> Unit,
     onSimulateFakeCall: () -> Unit,
-    onSimulateNoise: () -> Unit
+    onSimulateNoise: () -> Unit,
+    onOpenJudgeDialog: () -> Unit
 ) {
     val colors = BharatVoiceDesign.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "1-Tap Prototype Demos (Speaks Out Loud 🔊)",
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.secondaryText,
-            fontWeight = FontWeight.Bold
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "1-Tap Prototype Demos (Speaks Out Loud 🔊)",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.secondaryText,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            Surface(
+                onClick = onOpenJudgeDialog,
+                modifier = Modifier.testTag("judge_device_info_button"),
+                shape = RoundedCornerShape(12.dp),
+                color = colors.accentTint,
+                border = BorderStroke(1.dp, colors.accentBorder)
+            ) {
+                Text(
+                    text = "⚖️ For Judges",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.accent,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -469,6 +533,95 @@ private fun DemoControlsSection(
 }
 
 @Composable
+private fun JudgeRealDevicePopupDialog(
+    onSpeakNote: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = BharatVoiceDesign.colors
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("judge_real_device_dialog"),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.cardSurface),
+            border = BorderStroke(2.dp, colors.accent)
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.accent
+                ) {
+                    Text(
+                        text = "⚖️ FOR HACKATHON JUDGES",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.cardSurface,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+
+                Text(
+                    text = "Real Android Device Required for Live Telephony & WhatsApp",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.primaryText,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.subtleSurface,
+                    border = BorderStroke(1.dp, colors.border)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "1. 💬 WhatsApp & Real Contacts: Needs a real Android device with Contacts & WhatsApp installed (READ_CONTACTS + Intent).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.primaryText
+                        )
+                        Text(
+                            text = "2. 📩 Real Today's SMS Inbox: Reading live SIM card SMS messages (Telephony.Sms.Inbox / READ_SMS) requires a physical Android phone. Prototype mode preloads 5 Today's SMS (3 SAFE ✅, 2 UNSAFE 🚨).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.primaryText
+                        )
+                        Text(
+                            text = "3. 📞 Real Call Simulation: Live call audio & hardware haptic alerts require a real Android device; prototype mode runs our 2-Voice Call Simulation (Caller Voice → App Verdict).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.primaryText
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .seniorTouchTarget()
+                        .testTag("judge_dialog_got_it_button"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = colors.cardSurface
+                    )
+                ) {
+                    Text(
+                        text = "Got It — Continue Demo",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun DemoControlPill(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -479,34 +632,43 @@ private fun DemoControlPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = BharatVoiceDesign.colors
     Surface(
         onClick = onClick,
         modifier = modifier
             .seniorTouchTarget()
             .testTag(testTag),
-        shape = RoundedCornerShape(18.dp),
-        color = bgColor,
-        border = BorderStroke(1.5.dp, borderColor)
+        shape = RoundedCornerShape(22.dp),
+        color = colors.cardSurface,
+        border = BorderStroke(1.dp, borderColor)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 12.dp),
+                .padding(horizontal = 8.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(bgColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = accentColor,
-                fontWeight = FontWeight.Bold,
+                color = colors.primaryText,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )
         }

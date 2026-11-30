@@ -8,7 +8,6 @@ import {
   DEMO_FRAUD_CALL_TRANSCRIPT,
   DEMO_SAFE_CALL_CALLER,
   DEMO_SAFE_CALL_TRANSCRIPT,
-  DEMO_SAFE_SMS,
   DEMO_SCAM_SMS,
   INITIAL_CONTACTS,
   LANGUAGES,
@@ -32,6 +31,8 @@ type InteractionState =
 
 type CallPhase = 'CALLER_SPEAKING' | 'APP_VERDICT_SPEAKING' | 'VERDICT_READY';
 
+type JudgePopupTopic = 'OVERVIEW' | 'WHATSAPP' | 'REAL_SMS' | 'REAL_CALL';
+
 interface ChatItem {
   id: string;
   role: 'user' | 'assistant' | 'system';
@@ -48,7 +49,7 @@ export default function App() {
   const [state, setState] = useState<InteractionState>({ type: 'IDLE' });
   const [liveTranscript, setLiveTranscript] = useState('');
   const [latestResponse, setLatestResponse] = useState(LANGUAGES.hi.welcomeSpeech);
-  const [history, setHistory] = useState<ChatItem[]>([]);
+  const [, setHistory] = useState<ChatItem[]>([]);
   const [showKeyboard, setShowKeyboard] = useState(false);
   const [textInput, setTextInput] = useState('');
 
@@ -63,10 +64,23 @@ export default function App() {
   const [callScreenOpen, setCallScreenOpen] = useState(false);
   const [callSeconds, setCallSeconds] = useState(1);
 
+  const [judgePopupTopic, setJudgePopupTopic] = useState<JudgePopupTopic | null>(null);
+  const shownJudgeTopicsRef = useRef<Set<JudgePopupTopic>>(new Set());
+  const [mobileFrameMode, setMobileFrameMode] = useState(false);
+
   const recognitionRef = useRef<any>(null);
   const callTimerTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const smsSectionRef = useRef<HTMLElement | null>(null);
 
   const strings = LANGUAGES[language];
+
+  const openJudgePopup = (topic: JudgePopupTopic, onlyOnce = false) => {
+    if (onlyOnce) {
+      if (shownJudgeTopicsRef.current.has(topic)) return;
+      shownJudgeTopicsRef.current.add(topic);
+    }
+    setJudgePopupTopic(topic);
+  };
 
   const stopSpeechAndVibration = () => {
     if (callTimerTimeoutRef.current !== null) {
@@ -96,9 +110,9 @@ export default function App() {
   };
 
   /**
-   * Two-Voice Call Dialogue in Browser:
+   * Two-Voice Call Dialogue:
    * 1) Fake Caller Voice from the other side speaks first (deep pitch 0.65)
-   * 2) BharatVoice AI Assistant Voice speaks right after (clear pitch 1.1) announcing SAFE or UNSAFE!
+   * 2) BharatVoice AI Assistant Voice speaks right after (clear pitch 1.1) announcing SAFE or UNSAFE
    */
   const speakCallerThenAppVerdict = (
     callerText: string,
@@ -193,11 +207,12 @@ export default function App() {
   const handleAddRealContact = () => {
     const cleanName = newContactName.trim() || 'Real Contact';
     const cleanPhone = newContactPhone.trim() || '+91 98000 00000';
-    const initials = cleanName
-      .split(/\s+/)
-      .map((p) => p[0]?.toUpperCase() || '')
-      .join('')
-      .slice(0, 2) || 'RC';
+    const initials =
+      cleanName
+        .split(/\s+/)
+        .map((p) => p[0]?.toUpperCase() || '')
+        .join('')
+        .slice(0, 2) || 'RC';
     const created: Contact = {
       id: `real_${Date.now()}`,
       name: cleanName,
@@ -215,6 +230,7 @@ export default function App() {
   };
 
   const openRealWhatsAppOrSms = (contact: Contact, messageBody: string) => {
+    openJudgePopup('WHATSAPP');
     const digits = (contact.rawPhoneNumber || contact.phoneMasked).replace(/\D/g, '');
     const encoded = encodeURIComponent(messageBody);
     const url = digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
@@ -236,6 +252,7 @@ export default function App() {
   };
 
   const triggerScamSms = () => {
+    openJudgePopup('REAL_SMS', true);
     analyzeCurrentSms(DEMO_SCAM_SMS);
   };
 
@@ -264,6 +281,7 @@ export default function App() {
   };
 
   const startCallScenario = (isFakeScam: boolean) => {
+    openJudgePopup('REAL_CALL', true);
     const caller = isFakeScam ? DEMO_FRAUD_CALL_CALLER : DEMO_SAFE_CALL_CALLER;
     const transcript = isFakeScam ? DEMO_FRAUD_CALL_TRANSCRIPT : DEMO_SAFE_CALL_TRANSCRIPT;
     const verdict = isFakeScam ? strings.callFraudWarning : strings.safeCallVerdict;
@@ -368,6 +386,7 @@ export default function App() {
       (norm.includes('bank') || norm.includes('sms') || norm.includes('scam')) &&
       (norm.includes('asli') || norm.includes('check') || norm.includes('fake') || norm.includes('scam'))
     ) {
+      openJudgePopup('REAL_SMS', true);
       analyzeCurrentSms(DEMO_SCAM_SMS);
       return;
     }
@@ -378,6 +397,7 @@ export default function App() {
     }
 
     if (norm.includes('message') || norm.includes('bhejo') || norm.includes('whatsapp')) {
+      openJudgePopup('WHATSAPP', true);
       const prompt = strings.duplicateRamesh;
       setState({ type: 'CLARIFY_CONTACT', prompt, candidates: contacts });
       setLatestResponse(prompt);
@@ -444,108 +464,358 @@ export default function App() {
     }
   };
 
-  const [mobileFrameMode, setMobileFrameMode] = useState(false);
+  const renderAppleTopNav = () => (
+    <>
+      <nav className="apple-global-nav" aria-label="Primary Navigation">
+        <div className="apple-nav-inner">
+          <button
+            type="button"
+            className="apple-brand-btn"
+            onClick={() => {
+              if (callScreenOpen) endDemoCall();
+            }}
+          >
+            <span className="apple-brand-glyph">🎙</span>
+            <span className="apple-brand-text">BharatVoice AI</span>
+          </button>
+
+          <div className="apple-nav-links">
+            <button type="button" className="apple-nav-item" onClick={handleMicPress}>
+              Voice Assistant
+            </button>
+            <button
+              type="button"
+              className="apple-nav-item"
+              onClick={() => processCommand('WhatsApp kholo aur Ramesh ko message bhejo.')}
+            >
+              WhatsApp
+            </button>
+            <button type="button" className="apple-nav-item" onClick={triggerScamSms}>
+              Scam Shield
+            </button>
+            <button
+              type="button"
+              className="apple-nav-item"
+              onClick={() => startCallScenario(true)}
+            >
+              Call Guard
+            </button>
+            <button
+              type="button"
+              className="apple-nav-item"
+              onClick={() => openJudgePopup('OVERVIEW')}
+            >
+              For Judges
+            </button>
+          </div>
+
+          <div className="apple-nav-actions">
+            <button
+              type="button"
+              className="apple-view-pill"
+              onClick={() => setMobileFrameMode((v) => !v)}
+              title="Toggle between Apple Store full responsive view and 390px mobile frame"
+            >
+              {mobileFrameMode ? '🖥 Store View' : '📱 390px Frame'}
+            </button>
+
+            <label className="apple-lang-wrap">
+              <span className="sr-only">Language</span>
+              <select
+                aria-label="Select language"
+                className="apple-lang-select"
+                value={language}
+                onChange={(e) => handleLanguageChange(e.target.value as SupportedLanguage)}
+              >
+                {Object.values(LANGUAGES).map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label} ({l.nativeLabel})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+      </nav>
+
+      {/* Apple Store Ribbon Banner */}
+      <div className="apple-ribbon-bar">
+        <span>
+          Designed for Indian senior citizens aged 60–75. Every alert and action is spoken out loud
+          in regional languages.{' '}
+        </span>
+        <button
+          type="button"
+          className="apple-ribbon-link"
+          onClick={() => openJudgePopup('OVERVIEW')}
+        >
+          See Judge Note on Real Android Device ⊕
+        </button>
+      </div>
+    </>
+  );
+
+  const renderJudgePopupModal = () => {
+    if (!judgePopupTopic) return null;
+
+    const judgeSpokenNote =
+      'Note for Hackathon Judges: Native WhatsApp intent launching, live SIM SMS inbox reading, and hardware call audio and vibration require a real Android device. In this browser prototype, simulated contacts, Today’s 5 sample SMS messages, and two-voice Web Speech synthesis are active.';
+
+    return (
+      <div
+        className="judge-modal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="judge-modal-title"
+        onClick={() => setJudgePopupTopic(null)}
+      >
+        <div className="judge-modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="apple-card-top">
+            <div>
+              <span className="apple-eyebrow eyebrow-blue">FOR HACKATHON JUDGES</span>
+              <h2 id="judge-modal-title" className="judge-modal-title">
+                Real Android Device vs. Web Prototype.
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="apple-close-btn"
+              onClick={() => setJudgePopupTopic(null)}
+              aria-label="Close Judge Popup"
+            >
+              ✕
+            </button>
+          </div>
+
+          <p className="judge-modal-intro">
+            BharatVoice AI is built natively in <strong>Kotlin + Jetpack Compose</strong>. Because
+            browser sandboxes cannot access Android OS telephony or SIM hardware, here is how these
+            three features operate on a <strong>Real Android Device</strong> compared to this{' '}
+            <strong>Web Prototype</strong>:
+          </p>
+
+          <div className="judge-feature-list">
+            <div
+              className={`judge-feature-item ${
+                judgePopupTopic === 'WHATSAPP' || judgePopupTopic === 'OVERVIEW'
+                  ? 'judge-feature-active'
+                  : ''
+              }`}
+            >
+              <div className="judge-feature-header">
+                <strong>1. WhatsApp & Real Device Contacts</strong>
+                <span className="judge-tag">Requires Real Android Device</span>
+              </div>
+              <p>
+                <strong>On Real Android Device (APK):</strong> Reads phonebook contacts via{' '}
+                <code>ContactsContract</code> (<code>READ_CONTACTS</code>) and launches the
+                installed <strong>WhatsApp App</strong> or native <strong>SMS App</strong> directly
+                after voice confirmation.
+              </p>
+              <p className="judge-web-note">
+                <strong>In Web Demo:</strong> Demonstrates duplicate contact disambiguation (
+                <em>Ramesh Sharma vs Ramesh Kumar</em>), allows entering any custom mobile number,
+                and opens <code>wa.me</code>.
+              </p>
+            </div>
+
+            <div
+              className={`judge-feature-item ${
+                judgePopupTopic === 'REAL_SMS' || judgePopupTopic === 'OVERVIEW'
+                  ? 'judge-feature-active'
+                  : ''
+              }`}
+            >
+              <div className="judge-feature-header">
+                <strong>2. Real Today’s SMS Inbox (Safe vs Unsafe)</strong>
+                <span className="judge-tag">Requires Real Android Device</span>
+              </div>
+              <p>
+                <strong>On Real Android Device (APK):</strong> Queries live incoming SMS messages
+                from the phone’s SIM inbox via <code>Telephony.Sms.Inbox</code> (
+                <code>READ_SMS</code>) and marks each today’s SMS as <strong>SAFE ✅</strong> or{' '}
+                <strong>UNSAFE 🚨</strong> out loud.
+              </p>
+              <p className="judge-web-note">
+                <strong>In Web Demo:</strong> Preloads 5 realistic Today’s SMS messages (3 SAFE ✅
+                and 2 UNSAFE 🚨 phishing/KYC scams) with 1-tap voice analysis.
+              </p>
+            </div>
+
+            <div
+              className={`judge-feature-item ${
+                judgePopupTopic === 'REAL_CALL' || judgePopupTopic === 'OVERVIEW'
+                  ? 'judge-feature-active'
+                  : ''
+              }`}
+            >
+              <div className="judge-feature-header">
+                <strong>3. Real Call Simulation & Two-Voice Audio</strong>
+                <span className="judge-tag">Requires Real Android Device</span>
+              </div>
+              <p>
+                <strong>On Real Android Device (APK):</strong> Uses Android{' '}
+                <code>AudioManager</code>, dual-pitch native <code>TextToSpeech</code> (Caller Voice{' '}
+                <code>0.68f</code> → BharatVoice Verdict <code>1.08f</code>), and{' '}
+                <code>VibratorManager</code> hardware danger alerts.
+              </p>
+              <p className="judge-web-note">
+                <strong>In Web Demo:</strong> Runs an interactive 2-Voice Call Simulation using Web
+                Speech synthesis (Step 1: Fake Caller speaks → Step 2: App announces Safe/Unsafe).
+              </p>
+            </div>
+          </div>
+
+          <div className="judge-modal-actions">
+            <button
+              type="button"
+              className="apple-btn apple-btn-secondary"
+              onClick={() => speak(judgeSpokenNote)}
+            >
+              🔊 Hear Judge Note Out Loud
+            </button>
+            <button
+              type="button"
+              className="apple-btn apple-btn-primary"
+              onClick={() => setJudgePopupTopic(null)}
+            >
+              Got It — Continue Demo
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   if (callScreenOpen && callAnalysis) {
     const mins = String(Math.floor(callSeconds / 60)).padStart(2, '0');
     const secs = String(callSeconds % 60).padStart(2, '0');
     return (
-      <main className={`page-shell ${mobileFrameMode ? 'is-mobile-frame' : 'is-responsive'}`}>
-        <div
-          className={`app-container ${mobileFrameMode ? 'phone-frame' : 'responsive-frame'}`}
-          role="region"
-          aria-label="Simulated Call-Analysis Prototype"
-        >
-          <div className="scroll-content">
-            <div className="prototype-badge">
-              <div className="welcome-row" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                <div>
-                  <strong>Simulated Call-Analysis Prototype</strong>
-                  <div style={{ fontSize: 15, marginTop: 2 }}>
-                    Voice 1: Other Side Caller → Voice 2: BharatVoice Safe/Unsafe Verdict
-                  </div>
-                </div>
+      <div className="apple-page">
+        {renderJudgePopupModal()}
+        {renderAppleTopNav()}
+
+        <main className={`apple-main ${mobileFrameMode ? 'apple-main-mobile' : ''}`}>
+          {/* Apple Editorial Hero Header for Call Guard */}
+          <header className="apple-hero-header">
+            <div className="apple-hero-title-wrap">
+              <h1 className="apple-hero-title">
+                Call Guard.{' '}
+                <span className="apple-hero-muted">
+                  Real-time two-voice scam call protection.
+                </span>
+              </h1>
+            </div>
+            <div className="apple-hero-aside">
+              <button
+                type="button"
+                className="apple-specialist-link"
+                onClick={() => openJudgePopup('REAL_CALL')}
+              >
+                ⚖️ Why live call audio needs a real Android device ↗
+              </button>
+              <div className="apple-pill-switch">
                 <button
                   type="button"
-                  className="layout-toggle-btn"
-                  onClick={() => setMobileFrameMode((v) => !v)}
+                  className={`apple-chip-btn ${!callAnalysis.isSafe ? 'apple-chip-danger' : ''}`}
+                  onClick={() => startCallScenario(true)}
                 >
-                  {mobileFrameMode ? '🖥 Full Responsive View' : '📱 Mobile Frame (390px)'}
+                  🚨 Fake CBI Scam Call
                 </button>
-              </div>
-              <div className="demo-grid two-col-grid" style={{ marginTop: 10 }}>
-                <button className="demo-btn demo-danger" onClick={() => startCallScenario(true)}>
-                  🚨 Fake CBI Call
-                </button>
-                <button className="demo-btn demo-blue" onClick={() => startCallScenario(false)}>
+                <button
+                  type="button"
+                  className={`apple-chip-btn ${callAnalysis.isSafe ? 'apple-chip-safe' : ''}`}
+                  onClick={() => startCallScenario(false)}
+                >
                   ✅ Safe Clinic Call
                 </button>
               </div>
             </div>
+          </header>
 
-            <div className="call-responsive-grid">
-              {/* STEP 1: OTHER SIDE CALLER VOICE */}
-              <section className={`card ${callPhase === 'CALLER_SPEAKING' ? 'warning-card' : ''}`}>
-                <div className="welcome-row">
-                  <div>
-                    <div className="micro-label">
-                      {callPhase === 'CALLER_SPEAKING'
-                        ? '🎙 STEP 1 • CALLER SPEAKING NOW…'
-                        : '📞 STEP 1 • OTHER SIDE CALLER VOICE'}
-                    </div>
-                    <h2 className="card-title">{callAnalysis.callerDisplay}</h2>
-                  </div>
-                  <span className="call-timer">
-                    {mins}:{secs}
-                  </span>
-                </div>
-                <div className="transcript-box">
-                  <div className="micro-label">Other Side Caller Voice Says Out Loud:</div>
-                  <p className="body-large">"{callAnalysis.transcript}"</p>
-                </div>
+          {/* Two-Column Apple Bento Grid for Call Dialogue */}
+          <div className="apple-bento-grid">
+            {/* Card 1: Dark Pro Card for Other Side Caller Voice */}
+            <section className="apple-bento-card apple-card-dark">
+              <div className="apple-card-top">
+                <span className="apple-eyebrow eyebrow-orange">
+                  {callPhase === 'CALLER_SPEAKING'
+                    ? 'STEP 1 • CALLER SPEAKING NOW'
+                    : 'STEP 1 • OTHER SIDE CALLER VOICE'}
+                </span>
+                <span className="apple-timer-pill">
+                  {mins}:{secs}
+                </span>
+              </div>
+              <h2 className="apple-bento-title">{callAnalysis.callerDisplay}</h2>
+              <p className="apple-bento-sub">
+                Simulated voice from the other end of the phone call:
+              </p>
 
+              <div className="apple-quote-panel dark-quote-panel">
+                <p className="apple-quote-text">“{callAnalysis.transcript}”</p>
+              </div>
+
+              <div className="apple-list-stack">
                 {callAnalysis.explanations.map((item, i) => (
-                  <div key={item.title} className="indicator-box" style={{ marginTop: 10 }}>
+                  <div key={item.title} className="apple-detail-tile dark-detail-tile">
                     <strong>
                       {i + 1}. {item.title}
                     </strong>
                     <p>{item.explanation}</p>
                   </div>
                 ))}
-              </section>
+              </div>
+            </section>
 
-              {/* STEP 2: BHARATVOICE AI SAFE / UNSAFE VERDICT */}
-              <section
-                className={`card ${callAnalysis.isSafe ? 'green-success-card' : 'danger-card'}`}
-                role="alert"
-                aria-live="assertive"
+            {/* Card 2: Light High-Contrast Card for BharatVoice AI Safe/Unsafe Verdict */}
+            <section
+              className={`apple-bento-card ${
+                callAnalysis.isSafe ? 'apple-card-safe-border' : 'apple-card-danger-border'
+              }`}
+              role="alert"
+              aria-live="assertive"
+            >
+              <div className="apple-card-top">
+                <span
+                  className={`apple-status-pill ${
+                    callAnalysis.isSafe ? 'pill-safe' : 'pill-unsafe'
+                  }`}
+                >
+                  {callAnalysis.badgeText}
+                </span>
+                {callPhase === 'APP_VERDICT_SPEAKING' && (
+                  <span className="apple-speaking-tag">🔊 BharatVoice Speaking…</span>
+                )}
+              </div>
+
+              <h2
+                className={`apple-bento-title ${
+                  callAnalysis.isSafe ? 'text-safe' : 'text-danger'
+                }`}
               >
-                <div className="welcome-row">
-                  <span className={`status-badge ${callAnalysis.isSafe ? 'badge-safe' : 'badge-unsafe'}`}>
-                    {callAnalysis.badgeText}
-                  </span>
-                  {callPhase === 'APP_VERDICT_SPEAKING' && (
-                    <strong style={{ color: callAnalysis.isSafe ? '#146c3b' : '#b91c1c' }}>
-                      🔊 App Speaking…
-                    </strong>
-                  )}
+                {callAnalysis.headline}
+              </h2>
+
+              <div className="apple-quote-panel">
+                <div className="apple-eyebrow eyebrow-blue">
+                  STEP 2 • BHARATVOICE AI SPEAKS OUT LOUD
                 </div>
+                <p className="apple-quote-text">“{callSpokenVerdict}”</p>
+              </div>
 
-                <h1 className={callAnalysis.isSafe ? 'success-title' : 'danger-title'}>
-                  {callAnalysis.headline}
-                </h1>
-
-                <div className="indicator-box">
-                  <strong>🔊 STEP 2 • BharatVoice AI Speaks Out Loud:</strong>
-                  <p>"{callSpokenVerdict}"</p>
-                </div>
-
-                <button className="btn-danger-large" onClick={endDemoCall}>
+              <div className="apple-action-stack">
+                <button
+                  type="button"
+                  className="apple-btn apple-btn-danger-large"
+                  onClick={endDemoCall}
+                >
                   END DEMO CALL (Call Kaatein)
                 </button>
 
                 <button
-                  className="btn-outline"
+                  type="button"
+                  className="apple-btn apple-btn-secondary"
                   onClick={() =>
                     speakCallerThenAppVerdict(
                       callAnalysis.transcript,
@@ -556,19 +826,23 @@ export default function App() {
                 >
                   🔊 Replay Both Voices (Caller → App Verdict)
                 </button>
-              </section>
-            </div>
+              </div>
+            </section>
           </div>
+        </main>
 
-          <div className="bottom-dock">
-            <div className="bottom-dock-inner">
-              <button className="btn-danger-large" onClick={endDemoCall}>
-                End Demo Call • Call Kaatein
-              </button>
-            </div>
+        <footer className="apple-floating-dock">
+          <div className="apple-dock-pill">
+            <button
+              type="button"
+              className="apple-btn apple-btn-danger-large"
+              onClick={endDemoCall}
+            >
+              End Demo Call • Call Kaatein
+            </button>
           </div>
-        </div>
-      </main>
+        </footer>
+      </div>
     );
   }
 
@@ -576,161 +850,308 @@ export default function App() {
   const unsafeSmsCount = todaysSmsResults.length - safeSmsCount;
 
   return (
-    <main className={`page-shell ${mobileFrameMode ? 'is-mobile-frame' : 'is-responsive'}`}>
-      <div className={`app-container ${mobileFrameMode ? 'phone-frame' : 'responsive-frame'}`}>
-        <div className="scroll-content">
-          {/* Header */}
-          <header className="app-header">
-            <div className="brand-group">
-              <div className="brand-logo" aria-hidden="true">
-                🎙
-              </div>
+    <div className="apple-page">
+      {renderJudgePopupModal()}
+      {renderAppleTopNav()}
+
+      <main className={`apple-main ${mobileFrameMode ? 'apple-main-mobile' : ''}`}>
+        {/* 1. Apple Store Split Hero Section */}
+        <header className="apple-hero-header">
+          <div className="apple-hero-title-wrap">
+            <h1 className="apple-hero-title">
+              BharatVoice.{' '}
+              <span className="apple-hero-muted">
+                The simplest way to use your smartphone with your voice.
+              </span>
+            </h1>
+          </div>
+
+          <div className="apple-hero-aside">
+            <div className="apple-specialist-card">
+              <div className="apple-specialist-avatar">🎙</div>
               <div>
-                <h1 className="brand-title">BharatVoice AI</h1>
-                <p className="brand-subtitle">Your Voice, Your Access.</p>
+                <div className="apple-specialist-heading">Speak in your own language.</div>
+                <button
+                  type="button"
+                  className="apple-specialist-link"
+                  onClick={() => speak(strings.welcomeSpeech)}
+                >
+                  Hear welcome in {strings.label} ↗
+                </button>
               </div>
             </div>
-            <div className="header-controls">
-              <button
-                type="button"
-                className="layout-toggle-btn"
-                onClick={() => setMobileFrameMode((v) => !v)}
-                title="Switch between full responsive layout and 390px mobile frame"
-              >
-                {mobileFrameMode ? '🖥 Responsive' : '📱 Mobile Frame'}
-              </button>
-              <label className="lang-select-wrap">
-                <span className="sr-only">Language</span>
-                <select
-                  aria-label="Select language"
-                  className="lang-select"
-                  value={language}
-                  onChange={(e) => handleLanguageChange(e.target.value as SupportedLanguage)}
+
+            <div className="apple-specialist-card">
+              <div className="apple-specialist-avatar">⚖️</div>
+              <div>
+                <div className="apple-specialist-heading">Evaluating for the hackathon?</div>
+                <button
+                  type="button"
+                  className="apple-specialist-link"
+                  onClick={() => openJudgePopup('OVERVIEW')}
                 >
-                  {Object.values(LANGUAGES).map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.label} ({l.nativeLabel})
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  Real Android Device vs Web Note ↗
+                </button>
+              </div>
             </div>
-          </header>
+          </div>
+        </header>
 
-          {/* 3 Demo Controls */}
-          <section aria-label="Demo controls">
-            <div className="section-eyebrow">1-Tap Prototype Demos (Speaks Out Loud 🔊)</div>
-            <div className="demo-grid">
-              <button className="demo-btn demo-danger" onClick={triggerScamSms}>
-                Simulate Scam SMS
-              </button>
-              <button className="demo-btn demo-blue" onClick={() => startCallScenario(true)}>
-                Simulate Fake Call
-              </button>
-              <button className="demo-btn demo-orange" onClick={() => triggerNoiseRecovery()}>
-                Simulate Noise
-              </button>
-            </div>
-          </section>
+        {/* 2. Apple Store Category Icon Dock (Mac / iPhone / iPad style) */}
+        <section className="apple-category-strip" aria-label="Quick Prototype Actions">
+          <button type="button" className="apple-category-tile" onClick={handleMicPress}>
+            <div className="apple-cat-icon icon-blue">🎙</div>
+            <span className="apple-cat-label">Speak Now</span>
+          </button>
 
-          {/* Responsive Main Content Grid (1 col on mobile/frame, 2 cols on tablet/desktop) */}
-          <div className="main-responsive-grid">
-            {/* Left Column: Live Assistant, Active Workflows & Quick Voice Commands */}
-            <div className="column-stack">
-              {/* Selected Scam Shield Detail Card */}
-              {scamAnalysis && (
-                <section
-                  className={`card ${scamAnalysis.isSafe ? 'green-success-card' : 'danger-card'}`}
-                  role="alert"
+          <button
+            type="button"
+            className="apple-category-tile"
+            onClick={() => processCommand('WhatsApp kholo aur Ramesh ko message bhejo.')}
+          >
+            <div className="apple-cat-icon icon-green">💬</div>
+            <span className="apple-cat-label">WhatsApp</span>
+          </button>
+
+          <button type="button" className="apple-category-tile" onClick={triggerScamSms}>
+            <div className="apple-cat-icon icon-red">🚨</div>
+            <span className="apple-cat-label">Scam SMS</span>
+          </button>
+
+          <button
+            type="button"
+            className="apple-category-tile"
+            onClick={() => startCallScenario(true)}
+          >
+            <div className="apple-cat-icon icon-dark">📞</div>
+            <span className="apple-cat-label">Fake Call</span>
+          </button>
+
+          <button
+            type="button"
+            className="apple-category-tile"
+            onClick={() => startCallScenario(false)}
+          >
+            <div className="apple-cat-icon icon-green">🏥</div>
+            <span className="apple-cat-label">Safe Call</span>
+          </button>
+
+          <button
+            type="button"
+            className="apple-category-tile"
+            onClick={() => triggerNoiseRecovery()}
+          >
+            <div className="apple-cat-icon icon-orange">🔊</div>
+            <span className="apple-cat-label">Noise Test</span>
+          </button>
+
+          <button
+            type="button"
+            className="apple-category-tile"
+            onClick={() => {
+              speakTodaysSmsSummary();
+              smsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+          >
+            <div className="apple-cat-icon icon-blue">📩</div>
+            <span className="apple-cat-label">Today’s SMS</span>
+          </button>
+
+          <button
+            type="button"
+            className="apple-category-tile"
+            onClick={() => openJudgePopup('OVERVIEW')}
+          >
+            <div className="apple-cat-icon icon-indigo">⚖️</div>
+            <span className="apple-cat-label">For Judges</span>
+          </button>
+        </section>
+
+        {/* 3. Apple Section Heading: The latest. Take a look at what's active. */}
+        <div className="apple-section-head">
+          <h2 className="apple-section-title">
+            Live Assistant.{' '}
+            <span className="apple-hero-muted">
+              Every response is spoken out loud with step-by-step confirmation.
+            </span>
+          </h2>
+        </div>
+
+        {/* 4. Apple Bento Showcase Grid */}
+        <div className="apple-bento-grid">
+          {/* Left Column: Live Voice Assistant Card + Active Workflow / Scam Shield */}
+          <div className="apple-column-stack">
+            {/* Dark Pro Card: Live Voice Assistant */}
+            <section className="apple-bento-card apple-card-dark" aria-live="polite">
+              <div className="apple-card-top">
+                <span className="apple-eyebrow eyebrow-orange">
+                  BHARATVOICE AI • {state.type.replace('_', ' ')}
+                </span>
+                <button
+                  type="button"
+                  className="apple-mini-pill"
+                  onClick={() => speak(latestResponse)}
                 >
-                  <div className="welcome-row">
-                    <div>
-                      <span className={`status-badge ${scamAnalysis.isSafe ? 'badge-safe' : 'badge-unsafe'}`}>
-                        {scamAnalysis.badgeText}
-                      </span>
-                      <h3 className={scamAnalysis.isSafe ? 'success-title' : 'danger-title'}>
-                        {scamAnalysis.headline}
-                      </h3>
-                    </div>
-                    <button
-                      className="close-btn"
-                      onClick={() => setScamAnalysis(null)}
-                      aria-label="Close Scam Shield"
-                    >
-                      ✕
-                    </button>
-                  </div>
+                  🔊 Hear Out Loud
+                </button>
+              </div>
 
-                  <div className="indicator-box">
-                    <strong>
-                      SMS from {scamAnalysis.sms.sender} • {scamAnalysis.sms.receivedTime}
-                    </strong>
-                    <p>"{scamAnalysis.sms.body}"</p>
-                  </div>
+              <h3 className="apple-bento-title">{strings.welcomeHeading}</h3>
 
-                  <div className="indicator-box">
-                    <strong>🔊 What BharatVoice Speaks Out Loud:</strong>
-                    <p>"{latestResponse}"</p>
-                    {scamAnalysis.indicators.map((ind, i) => (
-                      <p key={ind.title}>
-                        • <strong>{i + 1}. {ind.title}:</strong> {ind.explanation}
-                      </p>
-                    ))}
-                  </div>
-
-                  <button
-                    className={scamAnalysis.isSafe ? 'btn-success-large' : 'btn-danger-large'}
-                    onClick={() => speak(latestResponse)}
-                  >
-                    🔊 Speak Result Out Loud (Aawaz Sunein)
-                  </button>
-                </section>
+              {liveTranscript && (
+                <p className="apple-transcript-tag">You said: “{liveTranscript}”</p>
               )}
 
-              {/* Contact Selection Workflow (with Real Contact Addition) */}
-              {state.type === 'CLARIFY_CONTACT' && (
-                <section className="card accent-card">
-                  <div className="micro-label">WhatsApp & SMS • Choose Real or Saved Contact</div>
-                  <h3 className="card-title">{state.prompt}</h3>
+              <div className="apple-quote-panel dark-quote-panel">
+                <p className="apple-quote-text">“{latestResponse}”</p>
+              </div>
+
+              <div className="apple-chip-group">
+                {['WhatsApp kholo', 'Message bhejo', 'Bank message check karo', 'Madad chahiye'].map(
+                  (chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      className="apple-dark-chip"
+                      onClick={() => processCommand(chip)}
+                    >
+                      {chip}
+                    </button>
+                  )
+                )}
+              </div>
+            </section>
+
+            {/* Active Scam Shield Detail Card (when an SMS is inspected) */}
+            {scamAnalysis && (
+              <section
+                className={`apple-bento-card ${
+                  scamAnalysis.isSafe ? 'apple-card-safe-border' : 'apple-card-danger-border'
+                }`}
+                role="alert"
+              >
+                <div className="apple-card-top">
+                  <span
+                    className={`apple-status-pill ${
+                      scamAnalysis.isSafe ? 'pill-safe' : 'pill-unsafe'
+                    }`}
+                  >
+                    {scamAnalysis.badgeText}
+                  </span>
+                  <button
+                    type="button"
+                    className="apple-close-btn"
+                    onClick={() => setScamAnalysis(null)}
+                    aria-label="Close Scam Shield"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <h3
+                  className={`apple-bento-title ${
+                    scamAnalysis.isSafe ? 'text-safe' : 'text-danger'
+                  }`}
+                >
+                  {scamAnalysis.headline}
+                </h3>
+
+                <div className="apple-detail-tile">
+                  <strong>
+                    SMS from {scamAnalysis.sms.sender} • {scamAnalysis.sms.receivedTime}
+                  </strong>
+                  <p>“{scamAnalysis.sms.body}”</p>
+                </div>
+
+                <div className="apple-detail-tile">
+                  <strong>🔊 Spoken Verdict & Safety Indicators:</strong>
+                  <p>“{latestResponse}”</p>
+                  {scamAnalysis.indicators.map((ind, i) => (
+                    <p key={ind.title}>
+                      • <strong>{i + 1}. {ind.title}:</strong> {ind.explanation}
+                    </p>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  className={`apple-btn ${
+                    scamAnalysis.isSafe ? 'apple-btn-safe' : 'apple-btn-danger-large'
+                  }`}
+                  onClick={() => speak(latestResponse)}
+                >
+                  🔊 Speak Verdict Out Loud (Aawaz Sunein)
+                </button>
+              </section>
+            )}
+
+            {/* WhatsApp & Real Contacts Card */}
+            <section className="apple-bento-card">
+              <div className="apple-card-top">
+                <span className="apple-eyebrow eyebrow-blue">
+                  WHATSAPP & REAL CONTACTS
+                </span>
+                <button
+                  type="button"
+                  className="apple-specialist-link"
+                  onClick={() => openJudgePopup('WHATSAPP')}
+                >
+                  ⚖️ Judge Note ↗
+                </button>
+              </div>
+
+              {state.type === 'CLARIFY_CONTACT' ? (
+                <div className="apple-action-stack">
+                  <h3 className="apple-bento-title">{state.prompt}</h3>
 
                   <button
-                    className="btn-soft-blue"
+                    type="button"
+                    className="apple-btn apple-btn-secondary"
                     onClick={() => setShowAddContactForm((v) => !v)}
                   >
                     ➕ Enter Real Contact Name & Mobile Number
                   </button>
 
                   {showAddContactForm && (
-                    <div className="indicator-box stack-gap">
+                    <div className="apple-detail-tile apple-action-stack">
                       <input
                         type="text"
-                        className="text-fallback-input"
+                        className="apple-input"
                         placeholder="Contact Name (e.g. Suresh Ji)"
                         value={newContactName}
                         onChange={(e) => setNewContactName(e.target.value)}
                       />
                       <input
                         type="text"
-                        className="text-fallback-input"
+                        className="apple-input"
                         placeholder="Mobile Number (e.g. +91 9876543210)"
                         value={newContactPhone}
                         onChange={(e) => setNewContactPhone(e.target.value)}
                       />
-                      <button className="btn-success-large" onClick={handleAddRealContact}>
+                      <button
+                        type="button"
+                        className="apple-btn apple-btn-primary"
+                        onClick={handleAddRealContact}
+                      >
                         Use This Real Contact
                       </button>
                     </div>
                   )}
 
-                  <div className="stack-gap">
+                  <div className="apple-action-stack">
                     {state.candidates.map((c, idx) => (
-                      <button key={c.id} className="contact-card-btn" onClick={() => selectContact(c)}>
-                        <span className="avatar-circle">{c.initials}</span>
-                        <span className="contact-meta">
+                      <button
+                        key={c.id}
+                        type="button"
+                        className="apple-contact-row"
+                        onClick={() => selectContact(c)}
+                      >
+                        <span className="apple-contact-avatar">{c.initials}</span>
+                        <span className="apple-contact-info">
                           <strong>
                             {idx + 1}. {c.name}{' '}
                             {c.isRealDeviceContact && (
-                              <span className="status-badge badge-safe">REAL</span>
+                              <span className="apple-status-pill pill-safe">REAL</span>
                             )}
                           </strong>
                           <span>
@@ -740,235 +1161,254 @@ export default function App() {
                       </button>
                     ))}
                   </div>
-                  <button className="btn-outline" onClick={handleCancel}>
+
+                  <button
+                    type="button"
+                    className="apple-btn apple-btn-secondary"
+                    onClick={handleCancel}
+                  >
                     Cancel / Radd Karein
                   </button>
-                </section>
-              )}
-
-              {/* Message Composition Workflow */}
-              {state.type === 'COMPOSE_MESSAGE' && (
-                <section className="card accent-card">
-                  <div className="micro-label">
-                    Selected Contact • {state.contact.phoneMasked}
-                  </div>
-                  <h3 className="card-title">{state.contact.name}</h3>
-                  <p className="body-large">{state.prompt}</p>
+                </div>
+              ) : state.type === 'COMPOSE_MESSAGE' ? (
+                <div className="apple-action-stack">
+                  <h3 className="apple-bento-title">{state.contact.name}</h3>
+                  <p className="apple-bento-sub">{state.prompt}</p>
                   <button
-                    className="btn-soft-blue"
+                    type="button"
+                    className="apple-btn apple-btn-primary"
                     onClick={() => processCommand('Maine subah ki dawai le li hai.')}
                   >
-                    Tap / Speak: "Maine subah ki dawai le li hai."
+                    🎙 Speak: “Maine subah ki dawai le li hai.”
                   </button>
-                  <button className="btn-outline" onClick={handleCancel}>
+                  <button
+                    type="button"
+                    className="apple-btn apple-btn-secondary"
+                    onClick={handleCancel}
+                  >
                     Cancel
                   </button>
-                </section>
-              )}
-
-              {/* Yellow Confirmation Card */}
-              {state.type === 'CONFIRMATION' && (
-                <section className="card yellow-confirm-card">
-                  <h3 className="confirm-title">⚠ Confirm Before Sending</h3>
-                  <div className="confirm-detail">
-                    <div>
-                      <span className="micro-label">
-                        Recipient ({state.recipient.phoneMasked})
-                      </span>
-                      <div className="confirm-value">{state.recipient.name}</div>
-                    </div>
-                    <div>
-                      <span className="micro-label">Message</span>
-                      <div className="confirm-value">{state.message}</div>
-                    </div>
+                </div>
+              ) : state.type === 'CONFIRMATION' ? (
+                <div className="apple-action-stack">
+                  <span className="apple-status-pill pill-warning">
+                    CONFIRM BEFORE SENDING
+                  </span>
+                  <h3 className="apple-bento-title">Send to {state.recipient.name}?</h3>
+                  <div className="apple-detail-tile">
+                    <strong>Recipient ({state.recipient.phoneMasked})</strong>
+                    <p>{state.recipient.name}</p>
+                    <strong style={{ display: 'block', marginTop: 10 }}>Message</strong>
+                    <p>“{state.message}”</p>
                   </div>
-                  <div className="stack-gap">
-                    <button className="btn-success-large" onClick={confirmAndSend}>
-                      Haan, Bhejein
-                    </button>
-                    <button
-                      className="btn-soft-blue"
-                      onClick={() => openRealWhatsAppOrSms(state.recipient, state.message)}
-                    >
-                      📲 Open in Real WhatsApp App
-                    </button>
-                    <button className="btn-danger-outline" onClick={handleCancel}>
-                      Nahi, Radd Karein
-                    </button>
+                  <button
+                    type="button"
+                    className="apple-btn apple-btn-safe"
+                    onClick={confirmAndSend}
+                  >
+                    ✓ Haan, Bhejein
+                  </button>
+                  <button
+                    type="button"
+                    className="apple-btn apple-btn-primary"
+                    onClick={() => openRealWhatsAppOrSms(state.recipient, state.message)}
+                  >
+                    📲 Open in Real WhatsApp App
+                  </button>
+                  <button
+                    type="button"
+                    className="apple-btn apple-btn-secondary"
+                    onClick={handleCancel}
+                  >
+                    Nahi, Radd Karein
+                  </button>
+                </div>
+              ) : state.type === 'COMPLETED' ? (
+                <div className="apple-action-stack">
+                  <span className="apple-status-pill pill-safe">SENT SAFELY</span>
+                  <h3 className="apple-bento-title text-safe">✓ {state.headline}</h3>
+                  <div className="apple-detail-tile">
+                    <strong>To: {state.recipient.name}</strong>
+                    <p>“{state.message}”</p>
                   </div>
-                </section>
-              )}
-
-              {/* Green Success Card */}
-              {state.type === 'COMPLETED' && (
-                <section className="card green-success-card">
-                  <h3 className="success-title">✓ {state.headline}</h3>
-                  <p className="body-large">
-                    <strong>To:</strong> {state.recipient.name} ({state.recipient.phoneMasked})
-                    <br />"{state.message}"
-                  </p>
-                  <button className="btn-success-large" onClick={() => setState({ type: 'IDLE' })}>
+                  <button
+                    type="button"
+                    className="apple-btn apple-btn-primary"
+                    onClick={() => setState({ type: 'IDLE' })}
+                  >
                     Done / Theek Hai
                   </button>
-                </section>
-              )}
-
-              {/* State & Live Spoken Output Banner */}
-              <section
-                className={`card state-card ${
-                  state.type === 'LOW_CONFIDENCE'
-                    ? 'warning-card'
-                    : state.type === 'LISTENING'
-                    ? 'listening-card'
-                    : ''
-                }`}
-                aria-live="polite"
-              >
-                <div className="welcome-row">
-                  <div className="state-pill">
-                    🔊 Assistant ({state.type.replace('_', ' ')})
-                  </div>
-                  <button className="preset-chip" onClick={() => speak(latestResponse)}>
-                    🔊 Sunein
-                  </button>
                 </div>
-                {liveTranscript && <p className="transcript-line">You said: "{liveTranscript}"</p>}
-                <p className="assistant-line">{latestResponse}</p>
-              </section>
-
-              {/* Quick Voice Commands Card */}
-              <section className="card stack-gap">
-                <div className="section-eyebrow">WhatsApp & Real Contacts Voice Commands</div>
-                <button
-                  className="btn-soft-blue"
-                  onClick={() => processCommand('WhatsApp kholo aur Ramesh ko message bhejo.')}
-                >
-                  💬 "WhatsApp kholo aur Ramesh ko message bhejo."
-                </button>
-                <div className="chip-row">
-                  {['WhatsApp kholo', 'Message bhejo', 'Bank message check karo', 'Madad chahiye'].map(
-                    (chip) => (
-                      <button key={chip} className="preset-chip" onClick={() => processCommand(chip)}>
-                        {chip}
-                      </button>
-                    )
-                  )}
-                </div>
-              </section>
-            </div>
-
-            {/* Right Column: TODAY'S SMS INBOX (MARKED SAFE ✅ OR UNSAFE 🚨) */}
-            <div className="column-stack">
-              <section className="card stack-gap" aria-label="Today's SMS Safe vs Unsafe">
-                <div className="welcome-row">
-                  <div>
-                    <h2 className="card-title">Today's SMS (Safe vs Unsafe)</h2>
-                    <p className="hint-text">Tap any SMS to hear if it is SAFE or UNSAFE out loud</p>
-                  </div>
-                  <button className="preset-chip" onClick={speakTodaysSmsSummary}>
-                    🔊 Speak All
-                  </button>
-                </div>
-
-                <div className="demo-grid two-col-grid">
-                  <div
-                    className="demo-btn demo-danger"
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    {unsafeSmsCount} UNSAFE 🚨
-                  </div>
-                  <div
-                    className="demo-btn"
-                    style={{
-                      background: '#ecfdf3',
-                      color: '#146c3b',
-                      borderColor: '#a7f3d0',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                  >
-                    {safeSmsCount} SAFE ✅
-                  </div>
-                </div>
-
-                {todaysSmsResults.map((item) => (
+              ) : (
+                <div className="apple-action-stack">
+                  <h3 className="apple-bento-title">Guided Voice Messaging.</h3>
+                  <p className="apple-bento-sub">
+                    Disambiguates duplicate contact names like Ramesh Sharma vs. Ramesh Kumar and
+                    always asks for voice confirmation before sending.
+                  </p>
                   <button
-                    key={item.sms.id}
-                    className={`sms-list-row ${item.isSafe ? 'sms-row-safe' : 'sms-row-unsafe'}`}
-                    onClick={() => analyzeCurrentSms(item.sms)}
+                    type="button"
+                    className="apple-btn apple-btn-primary"
+                    onClick={() => processCommand('WhatsApp kholo aur Ramesh ko message bhejo.')}
                   >
-                    <div className="welcome-row" style={{ width: '100%' }}>
-                      <div>
-                        <strong>{item.sms.sender}</strong>
-                        <div className="hint-text">{item.sms.receivedTime}</div>
-                      </div>
-                      <span className={`status-badge ${item.isSafe ? 'badge-safe' : 'badge-unsafe'}`}>
-                        {item.badgeText}
-                      </span>
-                    </div>
-                    <p style={{ margin: '8px 0 4px', fontSize: 16 }}>{item.sms.body}</p>
-                    <div className="micro-label" style={{ color: item.isSafe ? '#146c3b' : '#b91c1c' }}>
-                      {item.isSafe
-                        ? '✓ No phishing link or OTP request • Tap to hear 🔊'
-                        : `⚠ ${item.indicators.map((i) => i.title).join(' • ')} • Tap to hear 🔊`}
-                    </div>
+                    💬 “WhatsApp kholo aur Ramesh ko message bhejo.”
                   </button>
-                ))}
-              </section>
-            </div>
+                </div>
+              )}
+            </section>
           </div>
-        </div>
 
-        {/* Clean Sleek Bottom Voice Bar */}
-        <footer className="bottom-dock">
-          <div className="bottom-dock-inner">
-            {showKeyboard && (
-              <form
-                className="text-fallback-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  processCommand(textInput);
-                  setTextInput('');
-                }}
-              >
-                <input
-                  type="text"
-                  className="text-fallback-input"
-                  value={textInput}
-                  onChange={(e) => setTextInput(e.target.value)}
-                  placeholder="Yahan bade aksharon mein likhein…"
-                  aria-label="Type a voice command"
-                />
-                <button type="submit" className="text-fallback-submit">
-                  Send
+          {/* Right Column: Today's SMS Inbox (Marked SAFE ✅ or UNSAFE 🚨) */}
+          <section
+            ref={smsSectionRef}
+            className="apple-bento-card"
+            aria-label="Today's SMS Safe vs Unsafe"
+          >
+            <div className="apple-card-top">
+              <div>
+                <span className="apple-eyebrow eyebrow-orange">SCAM SHIELD • TODAY’S INBOX</span>
+                <h3 className="apple-bento-title" style={{ marginTop: 4 }}>
+                  Today’s SMS.{' '}
+                  <span className="apple-hero-muted">Marked Safe or Unsafe.</span>
+                </h3>
+              </div>
+              <div className="apple-pill-switch">
+                <button
+                  type="button"
+                  className="apple-mini-pill pill-light"
+                  onClick={() => openJudgePopup('REAL_SMS')}
+                >
+                  📲 Sync Real SIM
                 </button>
-              </form>
-            )}
+                <button
+                  type="button"
+                  className="apple-mini-pill pill-light"
+                  onClick={speakTodaysSmsSummary}
+                >
+                  🔊 Speak All
+                </button>
+              </div>
+            </div>
 
-            <div className="bottom-bar-row">
-              <button className="dock-side-btn" onClick={() => speak(latestResponse)}>
-                🔊 Aawaz
+            <p className="apple-bento-sub">
+              Tap any SMS below to hear BharatVoice AI announce whether it is safe or a scam out
+              loud.
+            </p>
+
+            <div className="apple-sms-summary-bar">
+              <div className="apple-summary-stat stat-unsafe">
+                <span className="stat-num">{unsafeSmsCount}</span>
+                <span className="stat-label">UNSAFE SCAM 🚨</span>
+              </div>
+              <div className="apple-summary-stat stat-safe">
+                <span className="stat-num">{safeSmsCount}</span>
+                <span className="stat-label">VERIFIED SAFE ✅</span>
+              </div>
+            </div>
+
+            <div className="apple-sms-list">
+              {todaysSmsResults.map((item) => (
+                <button
+                  key={item.sms.id}
+                  type="button"
+                  className={`apple-sms-card ${
+                    item.isSafe ? 'apple-sms-safe' : 'apple-sms-unsafe'
+                  }`}
+                  onClick={() => analyzeCurrentSms(item.sms)}
+                >
+                  <div className="apple-card-top">
+                    <div>
+                      <strong className="apple-sms-sender">{item.sms.sender}</strong>
+                      <span className="apple-sms-time">{item.sms.receivedTime}</span>
+                    </div>
+                    <span
+                      className={`apple-status-pill ${
+                        item.isSafe ? 'pill-safe' : 'pill-unsafe'
+                      }`}
+                    >
+                      {item.badgeText}
+                    </span>
+                  </div>
+
+                  <p className="apple-sms-body">{item.sms.body}</p>
+
+                  <div
+                    className={`apple-sms-foot ${
+                      item.isSafe ? 'text-safe' : 'text-danger'
+                    }`}
+                  >
+                    {item.isSafe
+                      ? '✓ Verified sender • No phishing link • Tap to hear 🔊'
+                      : `⚠ ${item.indicators.map((i) => i.title).join(' • ')} • Tap to hear 🔊`}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      </main>
+
+      {/* 5. Floating Frosted Glass Apple Voice Dock */}
+      <footer className="apple-floating-dock">
+        <div className="apple-dock-pill">
+          {showKeyboard && (
+            <form
+              className="apple-keyboard-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                processCommand(textInput);
+                setTextInput('');
+              }}
+            >
+              <input
+                type="text"
+                className="apple-input"
+                value={textInput}
+                onChange={(e) => setTextInput(e.target.value)}
+                placeholder="Yahan bade aksharon mein likhein…"
+                aria-label="Type a voice command"
+              />
+              <button type="submit" className="apple-btn apple-btn-primary apple-send-btn">
+                Send
               </button>
+            </form>
+          )}
 
+          <div className="apple-dock-row">
+            <button
+              type="button"
+              className="apple-dock-btn"
+              onClick={() => speak(latestResponse)}
+            >
+              🔊 Aawaz Sunein
+            </button>
+
+            <div className="apple-mic-center">
               <button
-                className={`mic-button ${state.type === 'LISTENING' ? 'mic-listening' : ''}`}
+                type="button"
+                className={`apple-mic-orb ${
+                  state.type === 'LISTENING' ? 'apple-mic-listening' : ''
+                }`}
                 onClick={handleMicPress}
                 aria-label={state.type === 'LISTENING' ? 'Stop listening' : strings.micLabel}
               >
                 {state.type === 'LISTENING' ? '■' : '🎙'}
               </button>
+              <span className="apple-mic-label">
+                {state.type === 'LISTENING' ? strings.listeningLabel : strings.micLabel}
+              </span>
+            </div>
 
-              <button className="dock-side-btn" onClick={() => setShowKeyboard((v) => !v)}>
-                ⌨️ Likhein
-              </button>
-            </div>
-            <div className="mic-caption">
-              {state.type === 'LISTENING' ? strings.listeningLabel : strings.micLabel}
-            </div>
+            <button
+              type="button"
+              className="apple-dock-btn"
+              onClick={() => setShowKeyboard((v) => !v)}
+            >
+              ⌨️ Likhein
+            </button>
           </div>
-        </footer>
-      </div>
-    </main>
+        </div>
+      </footer>
+    </div>
   );
 }
