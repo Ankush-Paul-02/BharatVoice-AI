@@ -507,6 +507,14 @@ export default function App() {
             >
               For Judges
             </button>
+            <a
+              href="./BharatVoice_AI_Pitch_Deck.pdf"
+              download="BharatVoice_AI_Pitch_Deck.pdf"
+              className="apple-nav-item"
+              style={{ textDecoration: 'none' }}
+            >
+              📄 Pitch Deck PDF
+            </a>
           </div>
 
           <div className="apple-nav-actions">
@@ -551,6 +559,15 @@ export default function App() {
         >
           See Judge Note on Real Android Device ⊕
         </button>
+        {'  |  '}
+        <a
+          href="./BharatVoice_AI_Pitch_Deck.pdf"
+          download="BharatVoice_AI_Pitch_Deck.pdf"
+          className="apple-ribbon-link"
+          style={{ textDecoration: 'none' }}
+        >
+          Download Pitch Deck PDF ↗
+        </a>
       </div>
     </>
   );
