@@ -44,11 +44,9 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -57,7 +55,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -143,9 +140,6 @@ fun HomeScreen(
 
     if (showJudgeDialog) {
         JudgeRealDevicePopupDialog(
-            onSpeakNote = {
-                onPresetCommand("Madad chahiye")
-            },
             onDismiss = { setShowJudgeDialog(false) }
         )
     }
@@ -189,30 +183,31 @@ fun HomeScreen(
         ) {
             LazyColumn(
                 modifier = Modifier
-                    .widthIn(max = 430.dp)
+                    .widthIn(max = 460.dp)
                     .fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Minimal Apple-inspired Header
+                // 1. Apple Store Top Header + Ribbon Banner + Editorial Split Hero
                 item(key = "header") {
                     HomeHeader(
                         languageLabel = uiState.selectedLanguage.displayName,
-                        onOpenLanguageSelector = onOpenLanguageSelector
-                    )
-                }
-
-                // 2. Three One-Tap Prototype Demo Controls (Each speaks out loud immediately)
-                item(key = "demo_controls") {
-                    DemoControlsSection(
-                        onSimulateScamSms = onSimulateScamSms,
-                        onSimulateFakeCall = onSimulateFakeCall,
-                        onSimulateNoise = onSimulateNoise,
+                        onOpenLanguageSelector = onOpenLanguageSelector,
+                        onReplayWelcome = onReplayWelcome,
                         onOpenJudgeDialog = { setShowJudgeDialog(true) }
                     )
                 }
 
-                // 3. ACTIVE SCAM SHIELD DETAIL CARD (Shown right below demo buttons when an SMS is clicked)
+                // 2. Apple Store Category Icon Dock (One-Tap Prototype Demos)
+                item(key = "demo_controls") {
+                    DemoControlsSection(
+                        onSimulateScamSms = onSimulateScamSms,
+                        onSimulateFakeCall = onSimulateFakeCall,
+                        onSimulateNoise = onSimulateNoise
+                    )
+                }
+
+                // 3. ACTIVE SCAM SHIELD DETAIL CARD
                 if (uiState.activeSmsPreview != null) {
                     item(key = "scam_shield") {
                         ScamShieldSection(
@@ -285,17 +280,45 @@ fun HomeScreen(
                     }
                 }
 
-                // 5. Current Assistant State & Live Spoken Output Card
-                item(key = "state_banner") {
-                    AssistantStateBanner(
-                        interactionState = uiState.interactionState,
-                        liveTranscript = uiState.liveUserTranscript,
-                        latestResponse = uiState.latestAssistantResponse,
-                        onSpeakOutLoud = onRepeatLatestOutLoud
+                // Apple Store Two-Tone Section Heading ("The latest. Take a look at what's new.")
+                item(key = "latest_section_heading") {
+                    Text(
+                        text = androidx.compose.ui.text.buildAnnotatedString {
+                            pushStyle(
+                                androidx.compose.ui.text.SpanStyle(
+                                    color = colors.primaryText,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                            append("Live Assistant. ")
+                            pop()
+                            pushStyle(
+                                androidx.compose.ui.text.SpanStyle(
+                                    color = colors.secondaryText,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            )
+                            append("Every response spoken out loud.")
+                            pop()
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
 
-                // 6. TODAY'S SMS INBOX CARD (Lists Today's SMS and marks each as SAFE ✅ or UNSAFE 🚨)
+                // 5. Apple Pro Dark Bento Card: Current Assistant State & Live Spoken Output
+                item(key = "state_banner") {
+                    AssistantStateBanner(
+                        interactionState = uiState.interactionState,
+                        welcomeHeading = strings.welcomeHeading,
+                        liveTranscript = uiState.liveUserTranscript,
+                        latestResponse = uiState.latestAssistantResponse,
+                        onSpeakOutLoud = onRepeatLatestOutLoud,
+                        onPresetCommand = onPresetCommand
+                    )
+                }
+
+                // 6. TODAY'S SMS INBOX BENTO CARD (Lists Today's SMS and marks each as SAFE ✅ or UNSAFE 🚨)
                 item(key = "todays_sms_inbox") {
                     TodaysSmsInboxCard(
                         todaysSmsResults = uiState.todaysSmsResults,
@@ -306,7 +329,7 @@ fun HomeScreen(
                     )
                 }
 
-                // 7. Quick Voice Command Chips & Real Contacts Messaging Card
+                // 7. Quick Voice Command Chips & Real Contacts Messaging Bento Card
                 item(key = "quick_commands") {
                     QuickCommandsCard(
                         onPresetCommand = onPresetCommand,
@@ -314,7 +337,7 @@ fun HomeScreen(
                     )
                 }
 
-                // 8. Calm Welcome Card
+                // 8. Calm Welcome Bento Card
                 item(key = "welcome_card") {
                     WelcomeCard(
                         heading = strings.welcomeHeading,
@@ -345,7 +368,7 @@ fun HomeScreen(
                 }
 
                 item(key = "bottom_spacer") {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
         }
@@ -355,15 +378,18 @@ fun HomeScreen(
 @Composable
 private fun HomeHeader(
     languageLabel: String,
-    onOpenLanguageSelector: () -> Unit
+    onOpenLanguageSelector: () -> Unit,
+    onReplayWelcome: () -> Unit,
+    onOpenJudgeDialog: () -> Unit
 ) {
     val colors = BharatVoiceDesign.colors
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Apple Global Nav Bar Row
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -378,7 +404,7 @@ private fun HomeHeader(
                     contentDescription = "BharatVoice AI logo",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .testTag("app_logo")
                 )
@@ -432,6 +458,33 @@ private fun HomeHeader(
             }
         }
 
+        // Apple Store White Announcement Ribbon Banner
+        Surface(
+            onClick = onOpenJudgeDialog,
+            shape = RoundedCornerShape(16.dp),
+            color = colors.cardSurface,
+            border = BorderStroke(1.dp, colors.border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = androidx.compose.ui.text.buildAnnotatedString {
+                    append("Built for Indian seniors 60–75 • Speaks out loud in your language. ")
+                    pushStyle(
+                        androidx.compose.ui.text.SpanStyle(
+                            color = colors.accent,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    append("See Judge Note ⊕")
+                    pop()
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.primaryText,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+            )
+        }
+
         // Apple Store Two-Tone Editorial Headline ("Store. The best way to buy the products you love.")
         Text(
             text = androidx.compose.ui.text.buildAnnotatedString {
@@ -449,11 +502,52 @@ private fun HomeHeader(
                         fontWeight = FontWeight.SemiBold
                     )
                 )
-                append("The simplest way to use your phone with your voice.")
+                append("The simplest way to use your smartphone with your voice.")
                 pop()
             },
             style = MaterialTheme.typography.headlineMedium
         )
+
+        // Apple Store Specialist Links Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                onClick = onReplayWelcome,
+                shape = RoundedCornerShape(999.dp),
+                color = colors.cardSurface,
+                border = BorderStroke(1.dp, colors.border),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "🔊 Hear Welcome ↗",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.accent,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                )
+            }
+            Surface(
+                onClick = onOpenJudgeDialog,
+                shape = RoundedCornerShape(999.dp),
+                color = colors.cardSurface,
+                border = BorderStroke(1.dp, colors.border),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("judge_device_info_button")
+            ) {
+                Text(
+                    text = "⚖️ For Judges ↗",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.accent,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                )
+            }
+        }
     }
 }
 
@@ -461,69 +555,40 @@ private fun HomeHeader(
 private fun DemoControlsSection(
     onSimulateScamSms: () -> Unit,
     onSimulateFakeCall: () -> Unit,
-    onSimulateNoise: () -> Unit,
-    onOpenJudgeDialog: () -> Unit
+    onSimulateNoise: () -> Unit
 ) {
     val colors = BharatVoiceDesign.colors
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "1-Tap Prototype Demos (Speaks Out Loud 🔊)",
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.secondaryText,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-            Surface(
-                onClick = onOpenJudgeDialog,
-                modifier = Modifier.testTag("judge_device_info_button"),
-                shape = RoundedCornerShape(12.dp),
-                color = colors.accentTint,
-                border = BorderStroke(1.dp, colors.accentBorder)
-            ) {
-                Text(
-                    text = "⚖️ For Judges",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.accent,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             DemoControlPill(
-                label = "Simulate Scam SMS",
+                label = "Scam SMS",
                 icon = Icons.Default.Shield,
                 accentColor = colors.danger,
                 bgColor = colors.dangerTint,
-                borderColor = colors.dangerBorder,
+                borderColor = colors.border,
                 testTag = "demo_scam_sms_button",
                 onClick = onSimulateScamSms,
                 modifier = Modifier.weight(1f)
             )
             DemoControlPill(
-                label = "Simulate Fake Call",
+                label = "Fake Call",
                 icon = Icons.Default.PhoneInTalk,
                 accentColor = colors.accent,
                 bgColor = colors.accentTint,
-                borderColor = colors.accentBorder,
+                borderColor = colors.border,
                 testTag = "demo_fake_call_button",
                 onClick = onSimulateFakeCall,
                 modifier = Modifier.weight(1f)
             )
             DemoControlPill(
-                label = "Simulate Noise",
+                label = "Noise Test",
                 icon = Icons.Default.GraphicEq,
                 accentColor = colors.warning,
                 bgColor = colors.warningTint,
-                borderColor = colors.warningBorder,
+                borderColor = colors.border,
                 testTag = "demo_noise_button",
                 onClick = onSimulateNoise,
                 modifier = Modifier.weight(1f)
@@ -534,7 +599,6 @@ private fun DemoControlsSection(
 
 @Composable
 private fun JudgeRealDevicePopupDialog(
-    onSpeakNote: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = BharatVoiceDesign.colors
@@ -543,42 +607,35 @@ private fun JudgeRealDevicePopupDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("judge_real_device_dialog"),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = colors.cardSurface),
-            border = BorderStroke(2.dp, colors.accent)
+            border = BorderStroke(1.5.dp, colors.border)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = colors.accent
-                ) {
-                    Text(
-                        text = "⚖️ FOR HACKATHON JUDGES",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.cardSurface,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
+                Text(
+                    text = "FOR HACKATHON JUDGES",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.accent,
+                    fontWeight = FontWeight.Bold
+                )
 
                 Text(
-                    text = "Real Android Device Required for Live Telephony & WhatsApp",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "Real Android Device vs. Prototype Sandbox.",
+                    style = MaterialTheme.typography.titleLarge,
                     color = colors.primaryText,
                     fontWeight = FontWeight.Bold
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.subtleSurface,
-                    border = BorderStroke(1.dp, colors.border)
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.subtleSurface
                 ) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
                             text = "1. 💬 WhatsApp & Real Contacts: Needs a real Android device with Contacts & WhatsApp installed (READ_CONTACTS + Intent).",
@@ -604,7 +661,7 @@ private fun JudgeRealDevicePopupDialog(
                         .fillMaxWidth()
                         .seniorTouchTarget()
                         .testTag("judge_dialog_got_it_button"),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent,
                         contentColor = colors.cardSurface
@@ -638,9 +695,10 @@ private fun DemoControlPill(
         modifier = modifier
             .seniorTouchTarget()
             .testTag(testTag),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = colors.cardSurface,
-        border = BorderStroke(1.dp, borderColor)
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = 2.dp
     ) {
         Column(
             modifier = Modifier
@@ -651,8 +709,8 @@ private fun DemoControlPill(
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(50.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(bgColor),
                 contentAlignment = Alignment.Center
             ) {
@@ -660,7 +718,7 @@ private fun DemoControlPill(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accentColor,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -675,45 +733,36 @@ private fun DemoControlPill(
     }
 }
 
+/**
+ * Apple Store Pro Dark Bento Card (inspired by the black iPhone 18 Pro / MacBook Pro cards on apple.com/in/store)
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AssistantStateBanner(
     interactionState: VoiceInteractionState,
+    welcomeHeading: String,
     liveTranscript: String,
     latestResponse: String,
-    onSpeakOutLoud: () -> Unit
+    onSpeakOutLoud: () -> Unit,
+    onPresetCommand: (String) -> Unit
 ) {
-    val colors = BharatVoiceDesign.colors
+    val appleDarkBg = androidx.compose.ui.graphics.Color(0xFF1D1D1F)
+    val appleDarkInner = androidx.compose.ui.graphics.Color(0xFF2C2C2E)
+    val appleOrangeEyebrow = androidx.compose.ui.graphics.Color(0xFFF56300)
+    val appleWhite = androidx.compose.ui.graphics.Color(0xFFF5F5F7)
+    val appleSky = androidx.compose.ui.graphics.Color(0xFF64D2FF)
 
-    val (stateLabel, bgColor, borderColor, textColor) = when (interactionState) {
-        is VoiceInteractionState.Idle ->
-            Quad("🔊 BharatVoice Assistant (Ready)", colors.cardSurface, colors.accentBorder, colors.accent)
-
-        is VoiceInteractionState.Listening ->
-            Quad("🎙 Listening… Speak now", colors.accentTint, colors.accent, colors.accent)
-
-        is VoiceInteractionState.Processing ->
-            Quad("⏳ Understanding your voice…", colors.accentTint, colors.accentBorder, colors.accent)
-
-        is VoiceInteractionState.Clarification ->
-            Quad("💬 Waiting for your choice", colors.accentTint, colors.accent, colors.accent)
-
-        is VoiceInteractionState.Confirmation ->
-            Quad("⚠️ Please confirm before sending", colors.confirmationBg, colors.confirmationBorder, colors.confirmationText)
-
-        is VoiceInteractionState.Executing ->
-            Quad("⏳ Sending message…", colors.accentTint, colors.accent, colors.accent)
-
-        is VoiceInteractionState.Completed ->
-            Quad("✅ Task Completed", colors.successTint, colors.success, colors.success)
-
-        is VoiceInteractionState.LowConfidence ->
-            Quad("⚠️ Low Audio Clarity — Action Blocked", colors.warningTint, colors.warning, colors.warning)
-
-        is VoiceInteractionState.MicrophoneError ->
-            Quad("⌨️ Microphone Notice — Use Buttons or Type", colors.warningTint, colors.warning, colors.warning)
-
-        is VoiceInteractionState.Cancelled ->
-            Quad("🛑 Cancelled Safely", colors.subtleSurface, colors.border, colors.secondaryText)
+    val stateLabel = when (interactionState) {
+        is VoiceInteractionState.Idle -> "BHARATVOICE AI • READY"
+        is VoiceInteractionState.Listening -> "BHARATVOICE AI • LISTENING NOW"
+        is VoiceInteractionState.Processing -> "BHARATVOICE AI • UNDERSTANDING"
+        is VoiceInteractionState.Clarification -> "BHARATVOICE AI • WAITING FOR CHOICE"
+        is VoiceInteractionState.Confirmation -> "BHARATVOICE AI • CONFIRM BEFORE SENDING"
+        is VoiceInteractionState.Executing -> "BHARATVOICE AI • SENDING"
+        is VoiceInteractionState.Completed -> "BHARATVOICE AI • COMPLETED"
+        is VoiceInteractionState.LowConfidence -> "BHARATVOICE AI • LOW AUDIO CLARITY"
+        is VoiceInteractionState.MicrophoneError -> "BHARATVOICE AI • USE BUTTONS OR TYPE"
+        is VoiceInteractionState.Cancelled -> "BHARATVOICE AI • CANCELLED SAFELY"
     }
 
     Card(
@@ -721,11 +770,14 @@ private fun AssistantStateBanner(
             .fillMaxWidth()
             .testTag("assistant_state_card")
             .politeLiveRegion("$stateLabel. $latestResponse"),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = bgColor),
-        border = BorderStroke(2.dp, borderColor)
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = appleDarkBg),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier.padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -735,42 +787,20 @@ private fun AssistantStateBanner(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    when (interactionState) {
-                        is VoiceInteractionState.Processing, is VoiceInteractionState.Executing -> {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.5.dp,
-                                color = colors.accent
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-
-                        is VoiceInteractionState.LowConfidence -> {
-                            Icon(
-                                imageVector = Icons.Default.WarningAmber,
-                                contentDescription = "Low confidence warning",
-                                tint = colors.warning,
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-
-                        is VoiceInteractionState.MicrophoneError -> {
-                            Icon(
-                                imageVector = Icons.Default.MicOff,
-                                contentDescription = "Microphone fallback notice",
-                                tint = colors.warning,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-
-                        else -> Unit
+                    if (interactionState is VoiceInteractionState.Processing ||
+                        interactionState is VoiceInteractionState.Executing
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = appleOrangeEyebrow
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
                     Text(
                         text = stateLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = textColor,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = appleOrangeEyebrow,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.testTag("assistant_state_label")
                     )
@@ -778,51 +808,99 @@ private fun AssistantStateBanner(
 
                 Surface(
                     onClick = onSpeakOutLoud,
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.accentTint,
-                    border = BorderStroke(1.dp, colors.accentBorder),
+                    shape = RoundedCornerShape(999.dp),
+                    color = appleDarkInner,
                     modifier = Modifier.testTag("speak_response_out_loud_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                             contentDescription = "Speak out loud",
-                            tint = colors.accent,
-                            modifier = Modifier.size(20.dp)
+                            tint = appleWhite,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Sunein",
                             style = MaterialTheme.typography.labelSmall,
-                            color = colors.accent,
+                            color = appleWhite,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
             }
 
+            Text(
+                text = welcomeHeading,
+                style = MaterialTheme.typography.titleLarge,
+                color = appleWhite,
+                fontWeight = FontWeight.Bold
+            )
+
             if (liveTranscript.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "You said: \"$liveTranscript\"",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.secondaryText,
+                    color = appleSky,
                     modifier = Modifier.testTag("live_user_transcript")
                 )
             }
 
             if (latestResponse.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = latestResponse,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.primaryText,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.testTag("latest_assistant_response")
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = appleDarkInner,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "“$latestResponse”",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = appleWhite,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .testTag("latest_assistant_response")
+                    )
+                }
+            }
+
+            // Dark Apple Chips inside the Pro Dark Bento Card
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val chips = listOf(
+                    "WhatsApp kholo" to "chip_whatsapp_kholo",
+                    "Message bhejo" to "chip_message_bhejo",
+                    "Bank message check karo" to "chip_bank_check",
+                    "Madad chahiye" to "chip_madad"
                 )
+                chips.forEach { (label, tag) ->
+                    Surface(
+                        onClick = { onPresetCommand(label) },
+                        modifier = Modifier
+                            .height(42.dp)
+                            .testTag(tag),
+                        shape = RoundedCornerShape(999.dp),
+                        color = appleDarkInner
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = appleWhite,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -839,11 +917,19 @@ private fun WelcomeCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("welcome_card"),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = colors.cardSurface),
-        border = BorderStroke(1.dp, colors.border)
+        border = BorderStroke(1.dp, colors.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        Column(modifier = Modifier.padding(22.dp)) {
+            Text(
+                text = "VOICE ACCESSIBILITY • BHARATVOICE AI",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.accent,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -865,7 +951,7 @@ private fun WelcomeCard(
                     modifier = Modifier
                         .seniorTouchTarget()
                         .clip(CircleShape)
-                        .background(colors.accentTint)
+                        .background(colors.subtleSurface)
                         .testTag("replay_welcome_button")
                 ) {
                     Icon(
@@ -887,7 +973,6 @@ private fun WelcomeCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickCommandsCard(
     onPresetCommand: (String) -> Unit,
@@ -896,121 +981,94 @@ private fun QuickCommandsCard(
     val colors = BharatVoiceDesign.colors
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = colors.cardSurface),
-        border = BorderStroke(1.dp, colors.border)
+        border = BorderStroke(1.dp, colors.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "WhatsApp & Real Contacts Voice Commands",
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.primaryText,
+                text = "WHATSAPP & REAL CONTACTS",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.accent,
                 fontWeight = FontWeight.Bold
             )
 
-            // Featured Guided WhatsApp Demo Button
-            Surface(
+            Text(
+                text = androidx.compose.ui.text.buildAnnotatedString {
+                    pushStyle(
+                        androidx.compose.ui.text.SpanStyle(
+                            color = colors.primaryText,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    append("Guided Voice Messaging. ")
+                    pop()
+                    pushStyle(
+                        androidx.compose.ui.text.SpanStyle(
+                            color = colors.secondaryText,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                    append("Always confirms before sending.")
+                    pop()
+                },
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            // Featured Guided WhatsApp Demo Pill Button (Apple Blue)
+            Button(
                 onClick = { onPresetCommand("WhatsApp kholo aur Ramesh ko message bhejo.") },
                 modifier = Modifier
                     .fillMaxWidth()
                     .seniorTouchTarget()
                     .testTag("whatsapp_guided_shortcut"),
-                shape = RoundedCornerShape(16.dp),
-                color = colors.accentTint,
-                border = BorderStroke(1.5.dp, colors.accentBorder)
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.accent,
+                    contentColor = colors.cardSurface
+                )
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "💬 Start Full WhatsApp Demo",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.accent,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "\"WhatsApp kholo aur Ramesh ko message bhejo.\"",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.primaryText,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Run WhatsApp Ramesh message demo",
-                        tint = colors.accent,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                Text(
+                    text = "💬 “WhatsApp kholo aur Ramesh ko message bhejo.”",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             // Pick a Real Contact from the Android Phone directly
-            OutlinedButton(
+            Surface(
                 onClick = onPickRealDeviceContact,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
                     .testTag("home_pick_real_contact_button"),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.5.dp, colors.accent)
+                shape = RoundedCornerShape(999.dp),
+                color = colors.subtleSurface
             ) {
-                Icon(
-                    imageVector = Icons.Default.ContactPhone,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Message Real Phone Contact (App Contacts)",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.accent,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            // 4 Preset Command Chips
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val chips = listOf(
-                    "WhatsApp kholo" to "chip_whatsapp_kholo",
-                    "Message bhejo" to "chip_message_bhejo",
-                    "Bank message check karo" to "chip_bank_check",
-                    "Madad chahiye" to "chip_madad"
-                )
-                chips.forEach { (label, tag) ->
-                    Surface(
-                        onClick = { onPresetCommand(label) },
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag(tag),
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.subtleSurface,
-                        border = BorderStroke(1.dp, colors.border)
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.primaryText,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ContactPhone,
+                        contentDescription = null,
+                        tint = colors.primaryText,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Pick Real Phone Contact (App Contacts)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
@@ -1039,7 +1097,7 @@ private fun ConversationBubble(entry: ConversationEntry) {
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(0.92f),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(20.dp),
             color = bgColor,
             border = if (isUser) null else BorderStroke(1.dp, colors.border)
         ) {
@@ -1088,24 +1146,27 @@ private fun CleanVoiceBottomBar(
         label = "mic_outer_scale"
     )
 
-    Surface(
-        color = colors.cardSurface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        border = BorderStroke(1.5.dp, colors.border),
-        tonalElevation = 4.dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
+        Surface(
+            color = colors.cardSurface,
+            shape = RoundedCornerShape(32.dp),
+            border = BorderStroke(1.dp, colors.border),
+            shadowElevation = 10.dp,
             modifier = Modifier
+                .widthIn(max = 460.dp)
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding(),
-            contentAlignment = Alignment.Center
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 430.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 androidx.compose.animation.AnimatedVisibility(
@@ -1135,7 +1196,7 @@ private fun CleanVoiceBottomBar(
                             },
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.primaryText),
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(18.dp),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                             keyboardActions = KeyboardActions(onSend = { onSubmitText() }),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -1151,7 +1212,7 @@ private fun CleanVoiceBottomBar(
                                 .seniorTouchTarget()
                                 .testTag("text_fallback_send_button")
                                 .semantics { contentDescription = "Send typed command" },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(999.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.accent,
@@ -1161,7 +1222,7 @@ private fun CleanVoiceBottomBar(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Send,
                                 contentDescription = null,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -1172,38 +1233,42 @@ private fun CleanVoiceBottomBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    OutlinedButton(
+                    Surface(
                         onClick = onRepeatOutLoud,
                         modifier = Modifier
-                            .height(54.dp)
+                            .height(50.dp)
                             .testTag("bottom_speak_out_loud_button"),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.5.dp, colors.accentBorder),
-                        contentPadding = PaddingValues(horizontal = 12.dp)
+                        shape = RoundedCornerShape(999.dp),
+                        color = colors.subtleSurface
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = "Speak out loud",
-                            tint = colors.accent,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Aawaz",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.accent,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = "Speak out loud",
+                                tint = colors.primaryText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Aawaz",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.primaryText,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
 
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(102.dp)
+                        modifier = Modifier.size(84.dp)
                     ) {
                         if (isListening) {
                             Box(
                                 modifier = Modifier
-                                    .size(96.dp)
+                                    .size(78.dp)
                                     .scale(outerScale)
                                     .clip(CircleShape)
                                     .background(colors.danger.copy(alpha = 0.20f))
@@ -1212,7 +1277,7 @@ private fun CleanVoiceBottomBar(
 
                         Box(
                             modifier = Modifier
-                                .size(96.dp)
+                                .size(78.dp)
                                 .clip(CircleShape)
                                 .background(if (isListening) colors.danger else colors.accent)
                                 .clickable(onClick = onMicPressed)
@@ -1230,56 +1295,51 @@ private fun CleanVoiceBottomBar(
                                 imageVector = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
                                 contentDescription = null,
                                 tint = colors.cardSurface,
-                                modifier = Modifier.size(42.dp)
+                                modifier = Modifier.size(36.dp)
                             )
                         }
                     }
 
-                    OutlinedButton(
+                    Surface(
                         onClick = onToggleKeyboard,
                         modifier = Modifier
-                            .height(54.dp)
+                            .height(50.dp)
                             .testTag("toggle_keyboard_button"),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(
-                            1.5.dp,
-                            if (showKeyboardInput) colors.accent else colors.border
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp)
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (showKeyboardInput) colors.accentTint else colors.subtleSurface
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Keyboard,
-                            contentDescription = "Toggle text input",
-                            tint = if (showKeyboardInput) colors.accent else colors.secondaryText,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Likhein",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (showKeyboardInput) colors.accent else colors.secondaryText,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Keyboard,
+                                contentDescription = "Toggle text input",
+                                tint = if (showKeyboardInput) colors.accent else colors.primaryText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Likhein",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (showKeyboardInput) colors.accent else colors.primaryText,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
 
                 Text(
                     text = if (isListening) micListening else micPrompt,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     color = if (isListening) colors.danger else colors.primaryText,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
-                        .padding(top = 2.dp)
+                        .padding(top = 4.dp)
                         .testTag("mic_button_label")
                 )
             }
         }
     }
 }
-
-private data class Quad<A, B, C, D>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D
-)

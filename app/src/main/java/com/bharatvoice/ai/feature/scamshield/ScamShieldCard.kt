@@ -278,49 +278,64 @@ fun TodaysSmsInboxCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("todays_sms_inbox_card"),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = colors.cardSurface),
-        border = BorderStroke(1.5.dp, colors.border)
+        border = BorderStroke(1.dp, colors.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header + Summary Counts
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Today's SMS (Safe vs Unsafe)",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.primaryText,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.semanticHeading()
+            Text(
+                text = "SCAM SHIELD • TODAY'S INBOX",
+                style = MaterialTheme.typography.labelSmall,
+                color = androidx.compose.ui.graphics.Color(0xFFF56300),
+                fontWeight = FontWeight.Bold
+            )
+
+            // Apple Store Two-Tone Title
+            Text(
+                text = androidx.compose.ui.text.buildAnnotatedString {
+                    pushStyle(
+                        androidx.compose.ui.text.SpanStyle(
+                            color = colors.primaryText,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
-                    Text(
-                        text = "Tap any SMS to hear if it is SAFE or UNSAFE out loud",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.secondaryText
+                    append("Today's SMS. ")
+                    pop()
+                    pushStyle(
+                        androidx.compose.ui.text.SpanStyle(
+                            color = colors.secondaryText,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     )
-                }
-            }
+                    append("Marked Safe or Unsafe.")
+                    pop()
+                },
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semanticHeading()
+            )
+
+            Text(
+                text = "Tap any SMS below to hear BharatVoice AI announce whether it is safe or a scam out loud.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.secondaryText
+            )
 
             // SAFE vs UNSAFE Count Summary Pills
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.dangerTint,
-                    border = BorderStroke(1.5.dp, colors.danger)
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.dangerTint
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
@@ -342,12 +357,11 @@ fun TodaysSmsInboxCard(
 
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.successTint,
-                    border = BorderStroke(1.5.dp, colors.success)
+                    shape = RoundedCornerShape(18.dp),
+                    color = colors.successTint
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
@@ -368,10 +382,10 @@ fun TodaysSmsInboxCard(
                 }
             }
 
-            // Action Buttons: Speak Summary Out Loud + Scan Real Phone SMS
+            // Action Buttons: Speak Summary Out Loud + Scan Real Phone SMS (Apple Pill Style)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Button(
                     onClick = onSpeakSummaryOutLoud,
@@ -379,7 +393,7 @@ fun TodaysSmsInboxCard(
                         .weight(1f)
                         .height(52.dp)
                         .testTag("speak_todays_sms_summary_button"),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(999.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent,
@@ -405,22 +419,22 @@ fun TodaysSmsInboxCard(
                         .weight(1f)
                         .height(52.dp)
                         .testTag("scan_real_device_sms_button"),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(999.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp),
-                    border = BorderStroke(1.5.dp, colors.accent)
+                    border = BorderStroke(1.dp, colors.border)
                 ) {
                     Icon(
                         imageVector = Icons.Default.PhonelinkSetup,
                         contentDescription = null,
-                        tint = colors.accent,
+                        tint = colors.primaryText,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Scan Phone SMS",
                         style = MaterialTheme.typography.labelMedium,
-                        color = colors.accent,
-                        fontWeight = FontWeight.Bold
+                        color = colors.primaryText,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

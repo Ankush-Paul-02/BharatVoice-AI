@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.GppBad
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -106,8 +106,12 @@ fun CallProtectionScreen(
 
     val isSafeCall = callAnalysis?.isSafe == true
     val verdictColor = if (isSafeCall) colors.success else colors.danger
-    val verdictTint = if (isSafeCall) colors.successTint else colors.dangerTint
     val verdictBorder = if (isSafeCall) colors.successBorder else colors.dangerBorder
+
+    val appleDarkBg = Color(0xFF1D1D1F)
+    val appleDarkInner = Color(0xFF2C2C2E)
+    val appleOrangeEyebrow = Color(0xFFF56300)
+    val appleWhite = Color(0xFFF5F5F7)
 
     Scaffold(
         modifier = modifier
@@ -116,45 +120,51 @@ fun CallProtectionScreen(
         containerColor = colors.canvasBackground,
         contentWindowInsets = WindowInsets.safeDrawing,
         bottomBar = {
-            Surface(
-                color = colors.cardSurface,
-                border = BorderStroke(1.5.dp, colors.dangerBorder)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
+                Surface(
+                    shape = RoundedCornerShape(32.dp),
+                    color = colors.cardSurface,
+                    border = BorderStroke(1.dp, colors.border),
+                    shadowElevation = 10.dp,
                     modifier = Modifier
+                        .widthIn(max = 460.dp)
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center
                 ) {
-                    Button(
-                        onClick = onEndDemoCall,
-                        modifier = Modifier
-                            .widthIn(max = 430.dp)
-                            .fillMaxWidth()
-                            .height(66.dp)
-                            .seniorTouchTarget()
-                            .testTag("end_demo_call_button")
-                            .semantics {
-                                contentDescription = "End Demo Call. Stops speech and vibration and returns home."
-                            },
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.danger,
-                            contentColor = colors.cardSurface
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CallEnd,
-                            contentDescription = null,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "End Demo Call • Call Kaatein",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                    Box(modifier = Modifier.padding(14.dp)) {
+                        Button(
+                            onClick = onEndDemoCall,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .seniorTouchTarget()
+                                .testTag("end_demo_call_button")
+                                .semantics {
+                                    contentDescription = "End Demo Call. Stops speech and vibration and returns home."
+                                },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.danger,
+                                contentColor = colors.cardSurface
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CallEnd,
+                                contentDescription = null,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "End Demo Call • Call Kaatein",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -168,112 +178,95 @@ fun CallProtectionScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 430.dp)
+                    .widthIn(max = 460.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Header + Scenario Switcher (Test Fake Fraud Call vs Test Safe Call)
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = colors.accentTint,
-                    border = BorderStroke(1.dp, colors.accentBorder)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Shield,
-                                contentDescription = "Prototype badge",
-                                tint = colors.accent,
-                                modifier = Modifier.size(24.dp)
+                // Apple Store Two-Tone Hero Header + Scenario Switcher
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = androidx.compose.ui.text.buildAnnotatedString {
+                            pushStyle(
+                                androidx.compose.ui.text.SpanStyle(
+                                    color = colors.primaryText,
+                                    fontWeight = FontWeight.Bold
+                                )
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "Simulated Call-Analysis Prototype",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = colors.accent,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier
-                                        .semanticHeading()
-                                        .testTag("call_screen_title")
+                            append("Call Guard. ")
+                            pop()
+                            pushStyle(
+                                androidx.compose.ui.text.SpanStyle(
+                                    color = colors.secondaryText,
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                                Text(
-                                    text = "Voice 1: Other Side Caller  →  Voice 2: BharatVoice Safe/Unsafe Verdict",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.secondaryText
-                                )
-                            }
-                        }
+                            )
+                            append("Real-time two-voice scam call protection.")
+                            pop()
+                        },
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier
+                            .semanticHeading()
+                            .testTag("call_screen_title")
+                    )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = onSwitchToFakeFraudCall,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("switch_unsafe_call_button"),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (!isSafeCall) colors.danger else colors.cardSurface,
+                                contentColor = if (!isSafeCall) colors.cardSurface else colors.primaryText
+                            )
                         ) {
-                            Button(
-                                onClick = onSwitchToFakeFraudCall,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("switch_unsafe_call_button"),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (!isSafeCall) colors.danger else colors.cardSurface,
-                                    contentColor = if (!isSafeCall) colors.cardSurface else colors.danger
-                                )
-                            ) {
-                                Text(
-                                    text = "🚨 Fake CBI Call",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Button(
-                                onClick = onSwitchToSafeClinicCall,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("switch_safe_call_button"),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isSafeCall) colors.success else colors.cardSurface,
-                                    contentColor = if (isSafeCall) colors.cardSurface else colors.success
-                                )
-                            ) {
-                                Text(
-                                    text = "✅ Safe Clinic Call",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            Text(
+                                text = "🚨 Fake CBI Call",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Button(
+                            onClick = onSwitchToSafeClinicCall,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("switch_safe_call_button"),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isSafeCall) colors.success else colors.cardSurface,
+                                contentColor = if (isSafeCall) colors.cardSurface else colors.primaryText
+                            )
+                        ) {
+                            Text(
+                                text = "✅ Safe Clinic Call",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
 
-                // STEP 1 CARD: FAKE CALLER VOICE FROM THE OTHER SIDE SPEAKING OUT LOUD
+                // STEP 1 CARD: APPLE PRO DARK BENTO CARD FOR OTHER SIDE CALLER VOICE
                 val isCallerSpeaking = dialoguePhase == CallDialoguePhase.CALLER_SPEAKING
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isCallerSpeaking) colors.warningTint else colors.cardSurface
-                    ),
-                    border = BorderStroke(
-                        width = if (isCallerSpeaking) 2.5.dp else 1.5.dp,
-                        color = if (isCallerSpeaking) colors.warning else colors.border
-                    )
+                    shape = RoundedCornerShape(28.dp),
+                    colors = CardDefaults.cardColors(containerColor = appleDarkBg),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -286,35 +279,35 @@ fun CallProtectionScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(46.dp)
                                         .scale(if (isCallerSpeaking) pulseScale else 1.0f)
                                         .clip(CircleShape)
-                                        .background(if (isSafeCall) colors.successTint else colors.dangerTint),
+                                        .background(appleDarkInner),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = if (isCallerSpeaking) Icons.Default.RecordVoiceOver else Icons.Default.PhoneInTalk,
                                         contentDescription = "Caller voice",
-                                        tint = if (isSafeCall) colors.success else colors.danger,
-                                        modifier = Modifier.size(26.dp)
+                                        tint = appleOrangeEyebrow,
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
                                     Text(
                                         text = if (isCallerSpeaking) {
-                                            "🎙 STEP 1 • CALLER SPEAKING NOW…"
+                                            "STEP 1 • CALLER SPEAKING NOW"
                                         } else {
-                                            "📞 STEP 1 • OTHER SIDE CALLER VOICE"
+                                            "STEP 1 • OTHER SIDE CALLER VOICE"
                                         },
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (isCallerSpeaking) colors.warning else colors.accent,
+                                        color = appleOrangeEyebrow,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
                                         text = callAnalysis?.callerDisplay ?: "+91 140-882-0911",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = colors.primaryText,
+                                        color = appleWhite,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -322,32 +315,38 @@ fun CallProtectionScreen(
 
                             val mins = elapsedSeconds / 60
                             val secs = elapsedSeconds % 60
-                            Text(
-                                text = "%02d:%02d".format(mins, secs),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = verdictColor,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = appleDarkInner
+                            ) {
+                                Text(
+                                    text = "%02d:%02d".format(mins, secs),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFFF6961),
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
 
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            color = colors.subtleSurface
+                            shape = RoundedCornerShape(18.dp),
+                            color = appleDarkInner
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
+                            Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = "Other Side Caller Voice Says Out Loud:",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = colors.secondaryText,
-                                    fontWeight = FontWeight.Bold
+                                    color = Color(0xFFA1A1A6),
+                                    fontWeight = FontWeight.SemiBold
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "\"${callAnalysis?.transcript.orEmpty()}\"",
+                                    text = "“${callAnalysis?.transcript.orEmpty()}”",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = colors.primaryText,
-                                    fontWeight = FontWeight.SemiBold,
+                                    color = appleWhite,
+                                    fontWeight = FontWeight.Medium,
                                     modifier = Modifier.testTag("call_transcript_text")
                                 )
                             }
@@ -355,7 +354,7 @@ fun CallProtectionScreen(
                     }
                 }
 
-                // STEP 2 CARD: BHARATVOICE AI SPOKEN VERDICT (SAFE vs UNSAFE) + INLINE END CALL BUTTON
+                // STEP 2 CARD: APPLE PURE WHITE BENTO CARD FOR BHARATVOICE AI SPOKEN VERDICT + INLINE END CALL
                 if (callAnalysis != null) {
                     val isAppSpeaking = dialoguePhase == CallDialoguePhase.APP_VERDICT_SPEAKING
                     Card(
@@ -363,13 +362,14 @@ fun CallProtectionScreen(
                             .fillMaxWidth()
                             .testTag("call_fraud_warning_card")
                             .assertiveLiveRegion("${callAnalysis.headline}. $spokenVerdictText"),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = verdictTint),
-                        border = BorderStroke(2.5.dp, verdictColor)
+                        shape = RoundedCornerShape(28.dp),
+                        colors = CardDefaults.cardColors(containerColor = colors.cardSurface),
+                        border = BorderStroke(2.dp, verdictBorder),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.padding(22.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             // SAFE / UNSAFE Status Pill
                             Row(
@@ -378,12 +378,12 @@ fun CallProtectionScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(999.dp),
                                     color = verdictColor
                                 ) {
                                     Text(
                                         text = callAnalysis.safetyBadgeText,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = colors.cardSurface,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -414,7 +414,7 @@ fun CallProtectionScreen(
                                     imageVector = if (isSafeCall) Icons.Default.VerifiedUser else Icons.Default.GppBad,
                                     contentDescription = callAnalysis.headline,
                                     tint = verdictColor,
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.size(32.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
@@ -431,20 +431,19 @@ fun CallProtectionScreen(
                             // What BharatVoice AI Speaks Out Loud after the Caller
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                color = colors.cardSurface,
-                                border = BorderStroke(1.dp, verdictBorder)
+                                shape = RoundedCornerShape(18.dp),
+                                color = colors.subtleSurface
                             ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
+                                Column(modifier = Modifier.padding(16.dp)) {
                                     Text(
-                                        text = "🔊 STEP 2 • BharatVoice AI Speaks Out Loud:",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = verdictColor,
+                                        text = "STEP 2 • BHARATVOICE AI SPEAKS OUT LOUD",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.accent,
                                         fontWeight = FontWeight.Bold
                                     )
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        text = "\"$spokenVerdictText\"",
+                                        text = "“$spokenVerdictText”",
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = colors.primaryText,
                                         fontWeight = FontWeight.SemiBold
@@ -452,7 +451,7 @@ fun CallProtectionScreen(
                                 }
                             }
 
-                            // PROMINENT INLINE END CALL BUTTON
+                            // PROMINENT INLINE END CALL PILL BUTTON
                             Button(
                                 onClick = onEndDemoCall,
                                 modifier = Modifier
@@ -460,7 +459,7 @@ fun CallProtectionScreen(
                                     .height(64.dp)
                                     .seniorTouchTarget()
                                     .testTag("inline_end_demo_call_button"),
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.danger,
                                     contentColor = colors.cardSurface
@@ -469,7 +468,7 @@ fun CallProtectionScreen(
                                 Icon(
                                     imageVector = Icons.Default.CallEnd,
                                     contentDescription = null,
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(26.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
@@ -479,56 +478,49 @@ fun CallProtectionScreen(
                                 )
                             }
 
-                            // Replay Both Voices Button
+                            // Replay Both Voices Pill Button
                             OutlinedButton(
                                 onClick = onReplayBothVoices,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .seniorTouchTarget()
                                     .testTag("call_speak_out_loud_button"),
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.5.dp, verdictColor)
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, colors.border)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                                     contentDescription = null,
-                                    tint = verdictColor,
-                                    modifier = Modifier.size(24.dp)
+                                    tint = colors.primaryText,
+                                    modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "Replay: Caller Voice → App Verdict",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = verdictColor,
-                                    fontWeight = FontWeight.Bold
+                                    color = colors.primaryText,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
 
                             if (callAnalysis.explanations.isNotEmpty()) {
-                                Text(
-                                    text = "Detected Fraud Reasons:",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = verdictColor,
-                                    fontWeight = FontWeight.Bold
-                                )
                                 callAnalysis.explanations.forEachIndexed { idx, reason ->
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = colors.cardSurface,
-                                        border = BorderStroke(1.dp, verdictBorder)
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = colors.subtleSurface
                                     ) {
-                                        Column(modifier = Modifier.padding(12.dp)) {
+                                        Column(modifier = Modifier.padding(14.dp)) {
                                             Text(
                                                 text = "${idx + 1}. ${reason.title}",
                                                 style = MaterialTheme.typography.titleMedium,
-                                                color = verdictColor,
+                                                color = colors.primaryText,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
                                                 text = reason.explanation,
                                                 style = MaterialTheme.typography.bodyMedium,
-                                                color = colors.primaryText
+                                                color = colors.secondaryText
                                             )
                                         }
                                     }
