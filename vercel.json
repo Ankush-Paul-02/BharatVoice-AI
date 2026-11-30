@@ -1,0 +1,11 @@
+{
+  "installCommand": "cd web-demo && npm install",
+  "buildCommand": "cd web-demo && npm run build",
+  "outputDirectory": "web-demo/dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
